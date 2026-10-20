@@ -292,7 +292,8 @@ class TaglineTests(unittest.TestCase):
 
     def test_oversized_single_tag_reported(self):
         long_tag = 'X' * 60
-        self.assertEqual(pop.pack_taglines([long_tag]), [long_tag])
+        with self.assertRaisesRegex(ValueError, 'Tagline phrase exceeds'):
+            pop.pack_taglines([long_tag])
         population = pop.parse_markdown
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -300,8 +301,8 @@ class TaglineTests(unittest.TestCase):
         body.write_text(BODY_3_ROLES.replace(
             '  - "Sample Leadership"\n  - "Sample Platforms"',
             f'  - "{long_tag}"\n  - "Sample Platforms"'), encoding='utf-8')
-        _, warnings = population(body)
-        self.assertTrue(any('Tagline line is 60 characters' in w for w in warnings))
+        with self.assertRaisesRegex(ValueError, 'Tagline phrase exceeds'):
+            population(body)
 
     def test_tagline_line_breaks_in_odt(self):
         tmp = tempfile.TemporaryDirectory()

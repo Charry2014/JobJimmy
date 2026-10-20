@@ -93,14 +93,11 @@ For a German application, use this sequence for **both the CV and cover letter**
    `<slug>-cover-letter-prose-en.md` / `<slug>-cover-letter-prose-de.md`.
    Reuse existing drafts by inspecting their language and review state, not by
    trusting an unsuffixed filename; never overwrite the English source with German.
-5. Translate faithfully from those agreed sources. For extracted CVs, either
-   fold the approved English draft into checked blocks and use `translate.py`
-   with its reviewed private policy, or translate the safe plain draft via the
-   hosted redaction workflow and then fold the approved German draft. The script
-   produces German blocks; retain a plain German review copy of their visible
-   text and render those checked blocks without an unnecessary second fold.
-   If review changes that copy, update and recheck the corresponding blocks
-   before rendering so the PDF uses exactly the agreed German wording.
+5. Translate faithfully from those agreed sources. Extracted CV drafts already
+   retain their block IDs: use `translate.py` with the reviewed private policy,
+   or translate checked redacted block text through the hosted workflow. Preserve
+   the same IDs in the German source and review that file directly in Obsidian;
+   do not create a second plain copy that can drift from the build input.
    Cover letters and population body Markdown use the hosted redaction workflow
    or a permitted local translation route; `translate.py` cannot handle them.
    Preserve letter field headings in English, block IDs, redaction tokens,
@@ -141,11 +138,11 @@ If unavailable, complete the prose and use manual Writer assembly; report the
 missing rendering inputs. See `CV/Templates/README.md`. Read the
 cover-letter section in `CV/README.md`. Work on and review the Markdown text
 first; merge it only once the user agrees the wording or requests rendering. Use
-`CV/Scripts/cover_letter.py init` and `render`; no CV block markers are needed.
+`CV/Scripts/cover_letter.py init` and the shared validated build; no CV block markers are needed.
 Preserve the eight section headings which map the text to the template.
 Always retain the sender's phone number and email below their name in the
 closing signature block, at the bottom of the letter. Insert them locally into complete private Markdown drafts and rendered documents
-using `cover_letter.py hydrate-identity` or `render --identity` as described in
+using the build profile’s local `identity` input as described in
 `CV/README.md`. Model-facing drafts use local identity placeholders; never replace the template
 signature with a name-only block. Use natural first-person letter prose. For German
 applications, follow the English review stages above before producing final German
@@ -201,20 +198,14 @@ Identity and permanent sections are user-owned and must never be modified by an
 agent. The merge is local-only. The full contract is
 `CV/Templates/CV-Template-Population-Agent-Instructions.md`; the detailed
 main-body rules (tailoring depth and overflow handling) are still being
-refined, so treat its length budgets as warnings and stop and report on
+refined, so treat non-tagline editorial budgets as warnings and stop and report on
 overflow rather than shortening text.
 
-For the extracted-reference workflow, application CVs are produced in two phases. **Draft first:** write the CV text as
-fully plain, human-readable Markdown in
-`JobSearch/Applications/<application-slug>/CV/<application>-cv-draft.md`, with no `cv:pNNN`
-markers and no ODT/PDF, and review it with the user. **Fold second:** once the text
-is agreed, run `CV/Scripts/align_md.py` to map the draft onto the template and write
-the block-marked intermediate
-`JobSearch/Applications/<application-slug>/CV/<application>-blocks.md`, review its alignment
-report and text, then render that file. The draft's structural Markdown (headings,
-paragraph breaks, bullet lists, line grouping) is the mapping guide onto the
-template paragraphs; the draft carries no per-paragraph markers. Records created
-before this workflow keep the render-ready `<application>.md` directly.
+For the extracted-reference workflow, keep the baseline's hidden `cv:pNNN`
+markers in the editable application Markdown from the start. They define exact
+placement and are hidden in Obsidian reading view. Review wording before building
+from this same file. Existing plain drafts need a one-time explicit binding
+migration; see `CV/README.md#start-from-plain-markdown-align_mdpy`.
 
 For an extracted-reference CV, choose exactly one user-provided baseline:
 the reference and its matching document template under `JobSearch/Templates/`.
@@ -291,17 +282,13 @@ outside blocks rather than silently omitting it. Read the CV guide for limits on
 inline formatting and changes to paragraph/bullet structure. Never invent facts
 or silently update dates in a CV. Preserve originals and reference baselines.
 
-For extracted-reference CVs, the fold phase of the two-phase workflow starts from ordinary Markdown prose with
-no block markers (`<application>-cv-draft.md`). The number of source paragraphs and
-bullets does **not** have to equal the template's block count: an ordered
-paragraph-sequence alignment with fuzzy text matching maps the text onto the
-template's block markers. This technical capacity does not authorise adding
-or deleting content for ordinary tailoring. Use
-`CV/Scripts/align_md.py` to generate the block-marked intermediate
-(`<application>-blocks.md`), review its alignment report and text, then run
-`cv.py render` unchanged on that file. Unmatched template blocks keep the reference
-baseline, and source units with no match are reported and dropped. See `CV/README.md`
-for the plain-Markdown rules, the command and the review steps.
+Final document production uses `CV/Scripts/build_documents.py` for both CVs
+and letters with a private versioned profile. See
+`CV/README.md#validated-document-builds` for the command and profile contract.
+Template/configuration hashes, exact block mapping, tagline budgets and geometry,
+PDF text completeness and page layout are enforced locally. Rendering does not
+rewrite wording. A failed build retains old outputs, which are not evidence of
+a successful current build. Fuzzy alignment is only an unapproved migration aid.
 
 Personal baseline recreations and validation evidence belong in
 `JobSearch/Outputs/Baselines/`. Public `CV/Rendered/` and `CV/Validation/`
@@ -513,7 +500,7 @@ but the numeric score remains a reasoned assessment rather than a calibrated mea
 Save the proposed text as the plain Markdown draft under the relevant application's
 `CV/` folder, retaining the selected reference's headings and chronology or using
 the population body contract, depending on the chosen workflow; the draft
-carries no `cv:pNNN` markers. Mark it as proposed and link it from the application.
+retains `cv:pNNN` markers for the extracted-template workflow. Mark it as proposed and link it from the application.
 A `document-added` activity may record creation of a draft before acceptance: state
 that it is a proposal, record editorial choices, source boundaries and validation,
 and distinguish it from a submitted document. Keep discussion outside the CV text.
@@ -521,12 +508,9 @@ and distinguish it from a submitted document. Keep discussion outside the CV tex
 Complete text review in Markdown before rendering. A request for a CV text
 proposal or wording revision requires Markdown only; return that draft for review.
 Once the user confirms the text is correct or requests rendering, use the selected
-workflow: fold an extracted-reference draft with `align_md.py` and render it, or
-merge a population body with `populate_cv.py`. Produce a
-distinct local ODT/PDF preview and check the page allocation
+profile with `build_documents.py`. Build the local ODT/PDF pair and check page allocation
 and bottom-space rule, and inspect all pages visually. If the chosen text is too
-long and renders onto another page, do not edit, shorten or rewrite it: leave the
-rendered output as generated, report the overflow with the measured evidence, and
+long and renders onto another page, do not edit, shorten or rewrite it: retain the previous outputs as outdated, report the overflow with the measured evidence, and
 let the user revise the wording. Do not assume preserved markers imply preserved
 pagination. Record which checks actually passed. In each application's flat `CV/`
 folder (no `Rendered/` or `Validation/` sub-folders), source Markdown and the final

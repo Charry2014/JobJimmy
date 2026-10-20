@@ -118,6 +118,8 @@ def pack_taglines(taglines, limit=TAGLINE_LINE_LIMIT):
     """
     lines, current = [], ''
     for tag in taglines:
+        if len(tag) > limit:
+            raise ValueError(f'Tagline phrase exceeds {limit} characters; revise the draft before rendering.')
         candidate = f'{current} | {tag}' if current else tag
         if current and len(candidate) > limit:
             lines.append(current)
@@ -359,7 +361,7 @@ def parse_markdown(path):
     if not taglines:
         raise ValueError('The taglines front-matter key is required (list of 2-3 short phrases).')
     if not 2 <= len(taglines) <= 3:
-        warnings.append(f'Taglines should contain 2-3 phrases; found {len(taglines)}.')
+        raise ValueError('Taglines must contain 2-3 short phrases.')
     for line in pack_taglines(taglines):
         if len(line) > TAGLINE_LINE_LIMIT:
             warnings.append(f'Tagline line is {len(line)} characters (limit: {TAGLINE_LINE_LIMIT}); '

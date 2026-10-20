@@ -192,8 +192,9 @@ the master and are not addressed by these budgets.
 - Each rendered line must be at most 50 characters.
 - Lines break at tag boundaries only: a tag is never reworded, reordered,
   truncated or split across lines to make it fit. When a tag cannot fit within
-  50 characters on its own, report it and leave the tag unchanged; the main-body
-  rule set decides whether to shorten the tag.
+  50 characters on its own, stop rendering with an error and leave the tag
+  unchanged; wording review decides whether to shorten it. This check is always
+  enforced, including without `--strict`.
 - Keep the tags in the order supplied. Tags that fit together on one line are
   joined with ` | `; a line break replaces the separator where the line wraps.
 - Do not shrink the tagline font to accommodate excessive text.

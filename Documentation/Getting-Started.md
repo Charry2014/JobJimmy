@@ -46,7 +46,7 @@ tools/py tools/privacy_screen.py
 ```
 
 Most scripts, including the privacy screen and cover-letter and CV assembly,
-need only the standard library. Request the optional PyMuPDF for PDF checks and
+need only the standard library. Request PyMuPDF for validated document builds/PDF checks and
 certifi for translation TLS per command; they are never installed into the
 checkout:
 

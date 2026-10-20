@@ -141,6 +141,8 @@ def build(source, markdown, template, variant):
 
 def read_markdown(path, mapping):
     text = Path(path).read_text(encoding='utf-8')
+    if '<!-- UNAPPROVED CV MIGRATION -->' in text:
+        raise ValueError('Migration preview is unapproved; review the bindings before rendering.')
     matches = list(BLOCK.finditer(text))
     ids = [m[1] for m in matches]
     expected = [b['id'] for b in mapping['blocks']]

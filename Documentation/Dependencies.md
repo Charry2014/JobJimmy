@@ -25,7 +25,7 @@ AGPL/commercial terms and the CV template artwork exclusion.
 | Obsidian **Dataview** community plugin | Dashboard and activity tables | For the live tables |
 | [LibreOffice](https://www.libreoffice.org/download/) Writer (`soffice`) | Personalising ODT layouts and exporting PDFs | For document work |
 | Visual Studio Code with Kilo Code (primary), or another file/terminal-capable AI agent | Research, drafting and guided record updates; see [interface setup](Getting-Started.md#kilo-code-in-visual-studio-code-primary-interface) | Optional; not needed for manual tracking |
-| PyMuPDF | Automated PDF layout and comparison checks | Optional, requested per command |
+| PyMuPDF | Required for validated document builds; also PDF layout and comparison checks | Requested per command; builds currently tested with `pymupdf==1.26.7` |
 | certifi | TLS trust for the translation script if the system store is unavailable | Optional, requested per command |
 
 Notes:

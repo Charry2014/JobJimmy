@@ -6,19 +6,11 @@ blocks exactly once, in order, with each block's heading/list prefix. That forma
 is convenient when copying a reference, but awkward when a CV starts as ordinary
 Markdown prose.
 
-This tool bridges the two. It reads a template's `cv-template.json`, reads a plain
-Markdown CV, and aligns the two paragraph sequences with fuzzy text matching. The
-number of source paragraphs and bullets does NOT have to equal the number of
-template blocks: within a run of bullet blocks the source bullets are distributed
-across the blocks (a block may hold several `- ` lines, or none), and unmatched
-template blocks fall back to the reference baseline so nothing is silently lost.
-
-Output is an intermediate block-marked Markdown file intended for review before
-rendering:
-
-    python3 CV/Scripts/align_md.py draft.md CV/Templates/Manager.odt out.md \
-        --report out-report.json
-    python3 CV/Scripts/cv.py render out.md CV/Templates/Manager.odt out.odt
+Routine rendering uses stable blocks. Older plain drafts can migrate using a
+reviewed --bindings JSON assigning every source unit exactly once. Fixed inherited
+fields must be explicit. --migration-preview retains fuzzy matching only as an
+unapproved review aid; it never merges neighbouring paragraphs or truncates titles.
+The generated preview is deliberately not renderable until reviewed and approved.
 
 Standard library only.
 """
@@ -176,7 +168,7 @@ def align(tunits, sunits):
     n, m = len(tunits), len(sunits)
     neg = float('-inf')
     dp = [[neg] * (m + 1) for _ in range(n + 1)]
-    back = [[None] * (m + 1) for _ in range(n + 1)]
+    back: list[list[tuple[str, int, int] | None]] = [[None] * (m + 1) for _ in range(n + 1)]
     dp[0][0] = 0.0
     for i in range(n + 1):
         for j in range(m + 1):
@@ -237,45 +229,55 @@ def line(value):
     return value
 
 
-def build_markdown(mapping, tunits, sunits, pairs, dropped, fallback):
-    # A template block whose baseline holds several lines absorbs the whole run of
-    # consecutive source paragraphs, even if the aligner paired some of them with
-    # neighbouring short blocks. Those neighbours revert to the baseline.
-    absorbed, multi = set(), {}
-    for pi, pj in pairs:
-        if tunits[pi]['kind'] == 'prose' and tunits[pi]['multi']:
-            start = pj
-            while start > 0 and sunits[start - 1][0] == 'para':
-                start -= 1
-            end = pj
-            while end + 1 < len(sunits) and sunits[end + 1][0] == 'para':
-                end += 1
-            group = [sunits[k][1] for k in range(start, end + 1)]
-            for k in range(start, end + 1):
-                if k != pj:
-                    absorbed.add(k)
-            multi[pi] = group
+def bind_source(tunits, sunits, bindings):
+    """Resolve reviewed source-unit indices without comparing wording."""
+    if not isinstance(bindings, dict) or set(bindings) != {'fields', 'fixed'}:
+        raise ValueError('Bindings require fields and fixed.')
+    fields, fixed = bindings['fields'], bindings['fixed']
+    keys = [t.get('id', ','.join(t.get('ids', []))) for t in tunits]
+    if (not isinstance(fields, dict) or not isinstance(fixed, list)
+            or any(not isinstance(key, str) for key in fixed)
+            or len(set(fixed)) != len(fixed)
+            or set(fields) & set(fixed) or set(fields) | set(fixed) != set(keys)):
+        raise ValueError('Every template unit must be bound or explicitly fixed exactly once.')
+    consumed, merged, pairs, fallback = [], [], [], []
+    for pi, (key, unit) in enumerate(zip(keys, tunits)):
+        if key in fixed:
+            fallback.append(pi)
+            continue
+        indices = fields[key]
+        if (not isinstance(indices, list) or not indices
+                or any(type(i) is not int or i < 0 or i >= len(sunits) for i in indices)):
+            raise ValueError('Invalid source-unit indices in bindings.')
+        selected = [sunits[i] for i in indices]
+        if any((unit['kind'], item[0]) not in COMPAT for item in selected):
+            raise ValueError('Bound source and template field types differ.')
+        if unit['kind'] not in ('prose', 'bullets') and len(indices) != 1:
+            raise ValueError('Headings require exactly one source unit.')
+        value = ([text for item in selected for text in item[1]]
+                 if unit['kind'] == 'bullets' else '<br>'.join(item[1] for item in selected))
+        pairs.append((pi, len(merged)))
+        merged.append([selected[0][0], value])
+        consumed.extend(indices)
+    if consumed != list(range(len(sunits))):
+        raise ValueError('Bindings must consume every source unit exactly once, in order.')
+    return merged, pairs, [], fallback
 
+
+def build_markdown(mapping, tunits, sunits, pairs, dropped, fallback):
     fallback = list(fallback)
     values, decisions = {}, []
     bullet_values = {}
     for pi, pj in pairs:
         tunit = tunits[pi]
-        if tunit['kind'] != 'bullets' and pj in absorbed:
-            fallback.append(pi)
-            continue
         if tunit['kind'] == 'bullets':
             bullet_values.update(distribute(tunit['ids'], sunits[pj][1]))
             decisions.append({'id': ','.join(tunit['ids']), 'decision': 'bullets',
                               'source_bullets': len(sunits[pj][1])})
         elif tunit['kind'] == 'title':
-            values[tunit['id']] = tunit['prefix'] + line(title_text(sunits[pj][1]))
+            values[tunit['id']] = tunit['prefix'] + line(sunits[pj][1])
             decisions.append({'id': tunit['id'], 'decision': 'matched',
                               'source': sunits[pj][1]})
-        elif pi in multi:
-            values[tunit['id']] = tunit['prefix'] + '<br>'.join(line(x) for x in multi[pi])
-            decisions.append({'id': tunit['id'], 'decision': 'matched-run',
-                              'source_paragraphs': len(multi[pi])})
         else:
             values[tunit['id']] = tunit['prefix'] + line(sunits[pj][1])
             decisions.append({'id': tunit['id'], 'decision': 'matched',
@@ -315,7 +317,7 @@ def build_markdown(mapping, tunits, sunits, pairs, dropped, fallback):
                             for pi in fallback],
         'dropped_source': [{'kind': sunits[pj][0],
                             'text': sunits[pj][1] if sunits[pj][0] != 'bullets' else sunits[pj][1][:3]}
-                           for pj in dropped if pj not in absorbed],
+                           for pj in dropped],
         'blocks': sorted(decisions, key=lambda d: order.index(d['id'].split(',')[0])),
     }
     return '\n'.join(out).rstrip() + '\n', report
@@ -327,6 +329,9 @@ def main():
     parser.add_argument('markdown', help='plain Markdown CV without cv:pNNN markers')
     parser.add_argument('template', help='template ODT containing cv-template.json')
     parser.add_argument('output', help='intermediate block-marked Markdown to write')
+    parser.add_argument('--migration-preview', action='store_true',
+                        help='write an unapproved fuzzy migration for review; never render automatically')
+    parser.add_argument('--bindings', help='reviewed JSON: fields map template unit IDs to source indices; fixed lists inherited units')
     parser.add_argument('--report', help='optional JSON alignment report path')
     args = parser.parse_args()
     try:
@@ -338,8 +343,18 @@ def main():
             raise ValueError('Input already contains cv:pNNN markers; expected plain Markdown.')
         mapping, tunits = load_template(args.template)
         sunits = parse_source(source)
-        pairs, dropped, fallback = align(tunits, sunits)
+        if args.bindings and args.migration_preview:
+            raise ValueError('Choose explicit bindings or migration preview.')
+        if args.bindings:
+            sunits, pairs, dropped, fallback = bind_source(
+                tunits, sunits, json.loads(Path(args.bindings).read_text(encoding='utf-8')))
+        elif args.migration_preview:
+            pairs, dropped, fallback = align(tunits, sunits)
+        else:
+            raise ValueError('Plain drafts require explicit migration review. Use --migration-preview, then review every block; routine rendering uses approved block Markdown.')
         markdown, report = build_markdown(mapping, tunits, sunits, pairs, dropped, fallback)
+        if args.migration_preview:
+            markdown = '<!-- UNAPPROVED CV MIGRATION -->\n' + markdown
         Path(args.output).parent.mkdir(parents=True, exist_ok=True)
         Path(args.output).write_text(markdown, encoding='utf-8')
         if args.report:

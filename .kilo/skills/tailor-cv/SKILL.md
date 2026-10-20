@@ -74,25 +74,19 @@ ordinary document reads.
    Save the draft even when rendering or Jev is unavailable; report any actual
    write failure rather than claiming it was saved. For the extracted
     pipeline, use the baseline's visible text with its heading order, chronology,
-    paragraphs and bullets. Strip YAML frontmatter, both opening and closing
-    `cv:pNNN` block markers, and instructional comments from the *plain draft
-    only*. Never edit the reference in place or start from another application.
-    In each work-history entry use this literal shape (no template block IDs):
-    `### Employer`, next `Role | Dates`, next `Location`, then a blank line
-    before its `- ` bullets. A blank line between `Role | Dates` and `Location`
-    is also accepted. The aligner separates the location automatically even
-    when those two lines are consecutive. Keep the location in the draft for
-    review; omit it only if deliberately relying on the *unchanged* baseline
-    location, and verify that fallback. Never remove it just to make a
-     duplicate disappear. Only tweak wording of existing points and reorder
-    bullets within their
-   existing section where a requirement warrants it and evidence supports it.
-   Preserve baseline content, chronology, scope and layout; do not add/remove
-   achievements, rewrite passages or redesign the ODT. Keep one paragraph or bullet per line,
-   blank lines between paragraphs, and no tables/HTML. For the personal-master
-   pipeline, use the exact body structure and YAML `taglines` in
-   `CV/Templates/CV-Template-Population-Agent-Instructions.md` instead; do not
-   include fixed identity sections. Keep draft notes outside renderable text.
+    paragraphs and bullets. Retain the reference's hidden `cv:pNNN` markers,
+    heading/list prefixes and block order in the editable draft. Obsidian hides
+    the comments in reading view. Keep explicit line breaks inside their own
+    field as `<br>`; never strip markers and reconstruct placement during rendering.
+    Never edit the reference in place or start from another application. Make
+    only the existing minimal wording changes and within-section bullet reordering;
+    preserve baseline content, chronology, scope and layout. Do not add/remove
+    achievements or redesign the ODT. Keep notes outside renderable blocks.
+    For the personal-master pipeline, use its existing body Markdown schema in
+    `CV/Templates/CV-Template-Population-Agent-Instructions.md`.
+    Existing plain drafts require the explicit migration described in
+    `CV/README.md#start-from-plain-markdown-align_mdpy`; never edit prose to
+    guess a mapping. Preserve the approved words and review the mapping once.
 4. **Review before translation or rendering.** For German applications, review
    and revise English for evidence, coverage and wording with the user until
    agreed for translation; if both documents were requested, finish both English
@@ -112,68 +106,31 @@ ordinary document reads.
    the reference and evidence, record the targeted changes, and get wording
    approval or an explicit rendering request. Do not generate ODT/PDF for
    ordinary draft revisions.
-5. **Extracted pipeline: fold and inspect.** Treat this as a two-input merge:
-    the approved plain Markdown is the content; its *matching* baseline ODT is
-    the layout, permanent blocks and ordered `cv:pNNN` mapping. Do not write
-    block markers by hand, re-extract the source or mix variants. Run:
+5. **Build the approved source mechanically.** Use the private, validated build
+   profile for the selected baseline and final language. It pins the template
+   and layout configuration and defines the tagline block and geometry. See
+   `CV/README.md#validated-document-builds` for profile setup. Do not guess bounds
+   or loosen limits to pass a document.
 
    ```sh
-    tools/py CV/Scripts/align_md.py JobSearch/Applications/<application-slug>/CV/<slug>-cv-draft.md JobSearch/Templates/<baseline>.odt JobSearch/Applications/<application-slug>/CV/<slug>-blocks.md --report JobSearch/Applications/<application-slug>/CV/<slug>-blocks-report.json
+   JOBJIMMY_PY_WITH="pymupdf==1.26.7" tools/py CV/Scripts/build_documents.py JobSearch/Applications/<application-slug>/CV/<slug>-cv-draft.md JobSearch/Templates/<baseline>-build.json JobSearch/Applications/<application-slug>/CV/<slug>-cv.odt
    ```
 
-    Inspect *every* dropped source unit and fallback in the JSON report and
-    inspect the block Markdown **locally**, or use separately checked redacted
-    copies for hosted review; do not print the raw report, mapped Markdown,
-    private paths or rendered PDF into hosted tool output. A heading block must contain
-    only the employer, role and dates; the following prose block must contain
-    its location **exactly once**. If a location was explicitly drafted, it
-    must match that following block, not sit inside the heading or fall back
-    silently. If omitted on purpose, confirm the fallback is the correct
-    unchanged location. Do not accept unexpected dropped units, fallback
-    changes, duplicated locations, wrong chronology or changed bullet text.
-    The fold is automatic for both consecutive lines and blank-separated
-    locations; do not repeatedly edit the draft to guess how the parser works.
-    Correct a genuine source error and rerun the fold, otherwise stop and
-    report the mismatch. Reordered bullets can misalign: compare the folded
-    text with the approved draft. Render the *checked* block file locally:
-
-   ```sh
-    tools/py CV/Scripts/cv.py render JobSearch/Applications/<application-slug>/CV/<slug>-blocks.md JobSearch/Templates/<baseline>.odt JobSearch/Applications/<application-slug>/CV/<slug>-cv.odt
-    ```
-
-    Confirm the rendered ODT contains each employer, dates and location once,
-    in the reference styles, before exporting. A successful command or zero
-    dropped units alone does not prove the fold is correct.
-6. **Personal-master pipeline instead:** after reviewing its body Markdown,
-    run `tools/py CV/Scripts/populate_cv.py <private-body.md>
-   <private-personal-master.odt> <private-output.odt> --pdf` from the root.
-   This pipeline does not use `align_md.py` or extracted `cv:pNNN` blocks.
-   Never populate directly from the public blank `.ott`.
-7. **Export and check.** For extracted CVs, export the ODT to the *same* private
-   CV folder with `soffice --headless --convert-to pdf --outdir
-   JobSearch/Applications/<application-slug>/CV
-   JobSearch/Applications/<application-slug>/CV/<slug>-cv.odt` (on macOS use
-   `/Applications/LibreOffice.app/Contents/MacOS/soffice` if not on PATH).
-   Keep Markdown, ODT and PDF. Inspect page count, text, contact details and
-   every page visually using only a permitted local route. If available, use
-   `check_layout.py --config JobSearch/Templates/<baseline>-layout-pages.json`
-    with the matching private profile; otherwise report automated layout checks
-    as unavailable. Report overflow, do not silently shrink approved text.
-    If any page has more than five estimated blank body-text lines at the
-    bottom, **flag underfill and pause final acceptance**. First check whether
-    a matching baseline PDF exists under `JobSearch/Outputs/Baselines/`; if not,
-    render the unchanged baseline Markdown with its matching ODT and export a
-    private baseline PDF there. Compare page allocation and bottom space using
-    the same layout settings. A sparse baseline explains the source layout but
-    does not excuse a sparse tailored CV or justify changing page breaks.
-    Present the measured pages and baseline comparison to the human: either
-    explicitly accept the unused space, or return to content creation for
-    relevant, sourced detail/previously omitted evidence and another text
-    review before refolding. Adding substantive content is not ordinary
-    tailoring and requires human direction. Do not invent facts, pad with
-    repeated claims, silently add bullets, move page breaks, relax the checker,
-    or report a failed preflight as passed. Record an explicit acceptance as
-    an exception with the document, then finish visual review.
+   The profile selects extracted CV or personal-master population. The command
+   renders temporary files, exports with an isolated LibreOffice profile, checks
+   text multiplicity, tagline limits and geometry, page allocation and bottom
+   space, then replaces the current ODT/PDF pair. Repeated builds use the same
+   paths. Failed builds retain the previous pair, which is **outdated** relative
+   to the new draft; do not report those older files as the current build.
+6. **Handle failures at their source.** Missing/mismatched profiles require local
+   template setup. Mapping errors require explicit binding correction. A tagline
+   or page overflow returns to wording review; never shorten content, change
+   fonts, move page breaks or modify limits during rendering. Underfill requires
+   the existing baseline comparison and human content/acceptance discussion;
+   the failed build remains failed, even when the user accepts an exception.
+7. **Review locally.** Automated checks do not replace visual review of the
+   final pages. Use only a permitted local route. Report checks and failures
+   accurately. Complete the companion letter build when both are requested.
 8. **Record only actual outputs.** Link the actual documents from the application;
    for rendering requests, verify the current approved CV's ODT and PDF both
    exist and passed the required checks. If rendering includes a letter, complete its workflow too

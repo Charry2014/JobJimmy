@@ -114,57 +114,29 @@ for syntax and failure modes.
    that checkout has the attached private `JobSearch/` repository. Only if its
    identity is genuinely missing or invalid should you request local setup or
    a complete private Markdown letter. Never fabricate contacts.
-5. **Hydrate locally, then render.** Once the identity JSON exists, create the
-   full private Markdown and preserve the prose draft:
+5. **Build locally in one command.** Use the language-specific validated private
+   build profile described in `CV/README.md#validated-document-builds`. It pins
+   the template and anchors and names the local identity JSON. Keep the editable
+   prose source at its stable path; the build inserts identity in memory and
+   never overwrites source text or requires a second hydrated draft.
 
    ```sh
-    tools/py CV/Scripts/cover_letter.py hydrate-identity JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter-prose.md JobSearch/Templates/letter-identity.json JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter.md
-    ```
-
-    Render the hydrated Markdown using the pair selected in step 4. For `en`:
-
-    ```sh
-    tools/py CV/Scripts/cover_letter.py render JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter.md JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter.odt --template JobSearch/Templates/letter-template-en.odt --config JobSearch/Templates/letter-anchors-en.json
-    ```
-
-    For `de`:
-
-    ```sh
-    tools/py CV/Scripts/cover_letter.py render JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter.md JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter.odt --template JobSearch/Templates/letter-template-de.odt --config JobSearch/Templates/letter-anchors-de.json
-    ```
-
-   `hydrate-identity` refuses to overwrite a prior complete draft. To refresh it,
-   first reconcile any user edits with the prose source through the privacy
-   workflow, hydrate to a temporary private `.md` file, validate locally, then
-   replace the existing complete Markdown at its stable path. Do not keep the
-   temporary file or a numbered history copy; Git provides history. The full Markdown
-   signature must contain name, phone and email, with contacts below the name.
-   Alternatively render the prose file using `render ... --identity
-   JobSearch/Templates/letter-identity.json` when a complete Markdown copy is
-   not required; prefer retaining all three formats for an application.
-6. **Export only one page and inspect.** Do not call `soffice` directly for a
-   final letter. Run the guarded local exporter, which writes the final PDF
-   only when it can verify exactly one page:
-
-   ```sh
-   tools/py CV/Scripts/cover_letter.py export-pdf JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter.odt JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter.pdf
+   JOBJIMMY_PY_WITH="pymupdf==1.26.7" tools/py CV/Scripts/build_documents.py JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter-prose.md JobSearch/Templates/letter-build-<lang>.json JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter.odt
    ```
 
-    An overflow keeps the ODT and writes **no final PDF**. Make exactly one
-    spacing retry: rerun the **same** language-specific `render` command from
-    step 5 with `--compact-title-gap` appended, using the **same** approved
-    Markdown and ODT output path. This removes only the template's empty
-    paragraph between the Position/Subject title and the salutation (the
-    two-line-looking gap); it does not edit prose or search for other space.
-    Run the **same** `export-pdf` command once more. If it still has more than
-    one page, **stop and ask the user how to proceed**; do not search for other
-    whitespace, shrink text/margins/font, move blocks or trim prose on your
-    own. If the template lacks that exact gap, the option fails closed: stop
-    and ask instead of improvising. Existing final PDFs are never silently
-    overwritten. Inspect
-   the one-page PDF locally for omitted text, address, signature and the
-   bottom-right linked LinkedIn icon; keep the Markdown and ODT. If rendering
-   or page counting cannot be verified, report it as blocked, not completed.
+   Existing complete letters also work with a profile without `identity`.
+   Repeated builds replace the same ODT/PDF pair only after validation. The
+   temporary local LibreOffice profile isolates export from an open Writer
+   session; the command times out instead of hanging indefinitely.
+6. **Validate and inspect.** The build verifies PDF text against the generated
+   ODT and requires exactly one page. On overflow it automatically retries once
+   with only the known subject/salutation gap removed. If that fails, return to
+   the user with the error; never improvise spacing or change prose. Failure
+   retains the previous output pair, which must be reported as outdated, not
+   evidence that the current draft rendered. Inspect the final PDF locally for
+   spacing, address, signature and linked icon. Automated validation does not
+   constitute visual review. Profile/template drift requires local setup, not
+   an agent guessing new anchor positions during a render request.
 7. **Record real documents.** For rendering requests, verify the current approved
    letter's ODT and PDF both exist and passed the required checks. If rendering includes a CV,
    complete its rendering workflow too and account for all four outputs before

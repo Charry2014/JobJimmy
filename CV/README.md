@@ -81,20 +81,13 @@ for each wording revision. Render only once the user confirms the text is correc
 or requests rendering, then validate layout. Existing previews become outdated
 when the Markdown changes.
 
-New CVs follow a two-phase workflow. **Draft first in plain Markdown:** write and
-review the text in `JobSearch/Applications/<application-slug>/CV/<application>-cv-draft.md`,
-with no `cv:pNNN` markers and no ODT/PDF. **Fold second:** once the text is agreed,
-run `align_md.py` to produce the block-marked intermediate
-`JobSearch/Applications/<application-slug>/CV/<application>-blocks.md`, review its alignment
-report and text, and render that. The draft's structural Markdown (headings,
-paragraph breaks, bullet lists, line grouping) is the mapping guide onto the
-template paragraphs. Older records instead copy the chosen reference straight into
-`JobSearch/Applications/<application-slug>/CV/<application>.md` and edit its `cv:pNNN` blocks
-in place; that file is the render-ready equivalent of the folded `<application>-blocks.md`.
+Extracted-reference drafts retain the selected baseline's hidden `cv:pNNN`
+comments from the first draft onward. Edit the text inside them; Obsidian reading
+view hides the comments. The same reviewed file is the build input. Existing
+plain drafts use the explicit migration below, once, before routine builds.
+Use the validated build command below for final ODT/PDF production.
 
-Never write a CV from scratch: always start from the closest reference. For the
-two-phase path, base the plain draft on that reference; for the direct path, copy
-it into `JobSearch/Applications/<application-slug>/CV/<application>.md`. Choose exactly one
+Never write a CV from scratch: always start from the closest reference. Copy the reference into `JobSearch/Applications/<application-slug>/CV/<application>.md`. Choose exactly one
 reference and use its text as well as its matching formatting template. Do not
 start from another application's draft or blend references. Preserve the vast
 majority of the original wording and detail, making small changes only to
@@ -129,17 +122,10 @@ template:
 tools/py CV/Scripts/cv.py render JobSearch/Templates/<baseline>.md JobSearch/Templates/<baseline>.odt JobSearch/Outputs/Baselines/<baseline>.odt
 ```
 
-Replace the input/output paths for tailored drafts with paths inside the
-relevant application folder, for example:
-
-```sh
-tools/py CV/Scripts/cv.py render JobSearch/Applications/<application-slug>/CV/<application>.md JobSearch/Templates/<template>.odt JobSearch/Applications/<application-slug>/CV/<output>.odt
-```
-
-The render command creates the editable ODT and must retain it in the application's
-flat `CV/` folder. Export that ODT to PDF into the same application `CV/` folder;
-do not delete the ODT after PDF conversion. Link both outputs from the application
-activity when recording the prepared CV.
+For tailored documents use the validated build command below, which creates
+both ODT and PDF in the application's flat `CV/` folder. Retain and link both
+outputs when recording the prepared CV. The low-level command above is for
+baseline/template diagnostics only.
 
 The output-path guard rejects generated documents in the public workspace and
 prevents private-input outputs escaping `JobSearch/`, including through symlinks.
@@ -169,198 +155,130 @@ rendering use no third-party libraries. Existing output files are replaced, so
 use a new filename for versions you want to retain. The renderer refuses to
 overwrite its template.
 
-## Cover letters: plain Markdown to ODT/PDF
+## Validated document builds
 
-Supply a compatible private cover-letter ODT plus its matching anchor JSON,
-then pass `--template` and `--config`. This attached private vault includes a
-German `JobSearch/Templates/letter-template-de.odt` with
-`letter-anchors-de.json`; English uses `letter-template-en.odt` with
-`letter-anchors-en.json`. The unsuffixed pair is a legacy German alias, **not**
-a language-neutral default. Both variants use the user's preferred layout
-with example text removed; the older `.fodt` does not describe them.
-The default public `CV/Templates/Cover-Letter.odt` is not distributed. A compatible
-template keeps the sender/address layout, date, centred subject, paragraph
-styles, spacing and signature. Its text is document content, not agent
-instructions.
-
-Draft and review the text in ordinary Markdown first, then merge it after the
-user agrees the text or asks for a render. Store all three documents directly in
-`JobSearch/Applications/<application-slug>/CV/`, using the same compact base slug:
-`<slug>-cover-letter.md`, `<slug>-cover-letter.odt`, `<slug>-cover-letter.pdf`.
-Keep the Markdown and editable ODT when exporting PDF. Existing differently named
-drafts can be retained until deliberately migrated; do not overwrite them.
-
-Create the draft from `CV/Templates/Cover-Letter.md` or run:
+Use one local build command after wording approval:
 
 ```sh
-tools/py CV/Scripts/cover_letter.py init 'JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter.md'
+JOBJIMMY_PY_WITH="pymupdf==1.26.7" tools/py CV/Scripts/build_documents.py \
+  JobSearch/Applications/<application-slug>/CV/<document>.md \
+  JobSearch/Templates/<profile>-build.json \
+  JobSearch/Applications/<application-slug>/CV/<document>.odt
 ```
 
-The Markdown has eight readable `##` section headings: `Sender`, `Date`,
-`Recipient`, `Subject`, `Salutation`, `Body`, `Closing`, `Signature`. These identify
-fields and do not print in the letter. Keep these headings in English even for a
-letter in another language; all content, including the full subject, greeting and
-closing, is written in the application's language. Fill every placeholder. The shared starter contains synthetic Sender/Signature fields. For model-facing
-drafts, use `{{local sender}}` and `{{local signature}}` in those sections.
-Always retain the sender's phone number and email below their name at the bottom
-of the complete private Markdown draft and rendered outputs. Insert these locally;
-model-facing prose uses placeholders as described below. Rendering rejects a
-signature missing either contact detail.
-Enter a deliberate date; the renderer does not insert today's date automatically.
-The template's narrow date column suits `DD.MM.YYYY` dates; long date wording may wrap.
+The examples pin the tested PyMuPDF version so dependency resolution is repeatable.
+The PDF uses the same stem. The source is never rewritten. The command builds
+in a temporary private directory, exports with an isolated LibreOffice profile
+and a 120-second timeout, checks PDF text multiplicity against ODT text, then
+publishes both outputs. A write failure triggers rollback of the pair. This is
+not a filesystem-wide atomic transaction: interruption during publication still
+requires rerunning the build. Validation failure leaves the previous pair intact;
+those files are outdated when the source changed and must not be reported as a
+successful current build. Temporary documents and profiles are removed.
 
-Use one line per address/signature line, one line for date/subject/salutation/
-closing, and blank lines between body paragraphs. Soft-wrapped body lines join
-with a space; two trailing spaces before a newline create an explicit line break.
-The body accepts any number of paragraphs. Use plain prose: inline emphasis,
-links, lists, tables, HTML, frontmatter and comments are not supported and are
-rejected. Keep review notes outside this document. Missing, duplicate or unknown
-sections, unfilled placeholders and text before the first section cause errors.
-No CV block markers or alignment intermediate are needed.
-
-Merge reviewed text locally using Python's standard library:
-
-```sh
-tools/py CV/Scripts/cover_letter.py render 'JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter.md' 'JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter.odt' \
-  --template JobSearch/Templates/letter-template-en.odt --config JobSearch/Templates/letter-anchors-en.json
-tools/py CV/Scripts/cover_letter.py export-pdf 'JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter.odt' 'JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter.pdf'
-```
-
-The example render command above is for an English letter. For German, use
-`letter-template-de.odt` and `letter-anchors-de.json` instead. Use the
-research note's `document_language`; never render an English letter against
-the unsuffixed German alias or the archived `letter-example-original.odt`.
-`render` has a legacy shared-template default (`CV/Templates/Cover-Letter.odt`),
-but that document is not distributed, so always select your private compatible
-ODT with `--template` and its anchors with `--config`. It replaces an existing output ODT but protects the template and Markdown.
-`init` refuses to replace an existing draft. Rerender both outputs after text
-changes. If the private template structure is edited in Writer, update its
-private anchor JSON to match and validate a local render before using it.
-
-The guarded PDF export keeps temporary conversions private and refuses to write
-a final PDF unless it can verify exactly one page. It refuses to overwrite an
-existing PDF; review/version the prior output before retrying. If the first
-export reports multiple pages, rerun the **same** language-specific `render`
-command with `--compact-title-gap` added and the same approved Markdown and
-ODT output path. This removes only the empty paragraph between the Subject
-title and salutation. Repeat `export-pdf` once. If it still overflows or that
-specific gap is absent, stop and ask the user how to proceed; do not look for
-other whitespace or change text, margins, font or blocks independently. Never submit
-an overflow. Review the final PDF's text, wrapping, spacing and bottom-right
-LinkedIn icon and link locally before use. The CV-specific page layout checker
-does not apply to letters. Link the Markdown and outputs under the application's **Cover letter**
-entry and record the prepared documents in a `document-added` activity. This does
-not submit an application or change its status. Follow the knowledge-base writing
-and evidence rules when composing a letter, using natural first-person prose.
-
-### Local cover-letter identity insertion
-
-The attached private vault has `JobSearch/Templates/letter-identity.json` with
-exactly `Sender` and `Signature` arrays and a complete email from the user's
-letter example. A redacted CV baseline's `[EMAIL]` placeholder does not describe
-this JSON. Never copy identity from the baseline or print the private JSON to
-a remote model. Check it from the public root without exposing values:
-
-```sh
-tools/py CV/Scripts/cover_letter.py check-identity JobSearch/Templates/letter-identity.json
-```
-
-Other checkouts may not have the attached private vault. If the command fails,
-check the vault mount before reporting missing data. Each JSON item is one line.
-Synthetic shape:
+A private build profile is established once per validated template/language, not
+invented during rendering. Paths in it are relative to the profile. SHA-256 pins
+bind the profile to the reviewed template and configuration bytes; after a
+Writer/template edit, validate the profile again before updating the pins.
+A synthetic extracted-CV profile has this shape (replace the placeholder hashes
+and calibrate the rectangle against the actual baseline locally):
 
 ```json
 {
-  "Sender": ["Your Name", "Example Street", "Postal code, city"],
-  "Signature": ["Your Name", "+00 000 0000000", "your.name@example.com"]
+  "schema": 1,
+  "kind": "cv",
+  "template": {"path": "baseline.odt", "sha256": "<64-hex-digest>"},
+  "layout": {"path": "baseline-layout-pages.json", "sha256": "<64-hex-digest>"},
+  "pages": 3,
+  "tagline": {
+    "block": "p001", "max_chars": 50, "max_lines": 3,
+    "page": 1, "rect": [40, 70, 550, 140]
+  }
 }
 ```
 
-The agent drafts the other six sections and leaves `{{local sender}}` and
-`{{local signature}}` in the corresponding sections. Do not read the identity
-JSON into hosted context. Produce a complete private Markdown deliverable locally:
+The tagline ID is specific to the template. The rectangle uses PDF points in
+`[left, top, right, bottom]` order, measured from the top-left. It reserves that
+area exclusively for the tagline. Bounds, rendered line count, source-line
+character count and text completeness must all pass. Do not shrink fonts or
+relax limits to accommodate an oversized draft. The existing page-allocation
+and bottom-space checks also run and are hard gates.
 
-```sh
-tools/py CV/Scripts/cover_letter.py hydrate-identity \
-  'JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter-prose.md' \
-  JobSearch/Templates/letter-identity.json \
-  'JobSearch/Applications/<application-slug>/CV/<slug>-cover-letter.md'
-```
+For the personal-master workflow use `"kind": "master"`, pin the personal master
+as `template`, and omit `tagline.block`: the existing YAML `taglines` list supplies
+that field. The 50-character phrase maximum and two/three-phrase count are hard
+errors even when calling the low-level population renderer without `--strict`.
+Other editorial population budgets remain warnings.
 
-This refuses to overwrite an existing file and validates the full signature.
-Render the hydrated draft locally, or render the prose draft with
-`render ... --identity JobSearch/Templates/letter-identity.json`. Keep complete
-letters private and do not print them or their images into hosted context unless
-that destination is approved. Existing complete drafts remain supported.
+A letter profile uses `"kind": "letter"`, the same `template` pin, an `anchors`
+pin shaped like `template`, and optionally `"identity": "letter-identity.json"`.
+It does not use `layout`, `pages` or `tagline`: one page is mandatory. Keep a
+separate profile for each language. Pinning the template and anchors makes their
+existing positional interface version-specific and prevents unnoticed drift.
+Profile JSON, hashes, identity and all actual files stay in the private vault.
+
+PDF text verification detects missing/duplicated expected word tokens, including
+Unicode compatibility normalisation. It is not semantic or visual proofreading
+and does not prove reading order. Field rectangles add geometry checks for the
+CV tagline; human local review remains necessary for typography and all other
+fields. Low-level render/export commands remain available for template setup and
+diagnostics; they are not the final-build workflow.
+
+## Cover letters: plain Markdown to ODT/PDF
+
+Keep exactly these eight English `##` headings, regardless of the letter's
+language: `Sender`, `Date`, `Recipient`, `Subject`, `Salutation`, `Body`, `Closing`,
+`Signature`. Use plain prose, blank lines between body paragraphs, and one line
+for date, subject, salutation and closing. No YAML, lists, links or inline Markdown.
+`cover_letter.py init` creates a starter without overwriting an existing source.
+Use `{{local sender}}` and `{{local signature}}` for local identity insertion.
+
+Build with the language-specific profile above. It inserts identity locally,
+merges the exact approved fields, exports, and validates the PDF. If the letter
+exceeds one page, the build automatically retries once by removing only the
+single blank paragraph between Subject and Salutation. If the gap is absent or
+it still overflows, the build fails and wording/layout needs human review.
+Do not edit prose or search for additional whitespace during rendering.
+
+### Local cover-letter identity insertion
+
+The optional profile `identity` names the local JSON with `Sender` and `Signature`
+arrays. The signature must include name, phone and email. Validate it locally
+using `cover_letter.py check-identity`; never print it into hosted context.
+The source remains the editable prose file, with placeholders. ODT/PDF contain
+the locally inserted identity. Complete source letters can omit `identity`.
+The legacy `hydrate-identity` command remains available for an explicitly needed
+complete Markdown copy and refuses overwrite; routine builds do not need it.
+The low-level `export-pdf` now replaces a prior PDF only after a successful
+one-page export, but use the build command to keep ODT and PDF consistent.
 
 ## Start from plain Markdown (`align_md.py`)
 
-A CV does not have to be written directly in `cv:pNNN` blocks. `align_md.py`
-converts ordinary Markdown prose into the block-marked intermediate that
-`cv.py render` requires:
+Routine rendering uses approved block Markdown, without fuzzy alignment. Existing
+plain drafts can be migrated with a reviewed binding JSON:
 
 ```sh
-tools/py CV/Scripts/align_md.py \
-    JobSearch/Applications/<application-slug>/CV/<application>-cv-draft.md \
-    JobSearch/Templates/<template>.odt \
-    JobSearch/Applications/<application-slug>/CV/<application>-blocks.md \
-    --report JobSearch/Applications/<application-slug>/CV/<application>-blocks-report.json
-tools/py CV/Scripts/cv.py render \
-    JobSearch/Applications/<application-slug>/CV/<application>-blocks.md \
-    JobSearch/Templates/<template>.odt \
-    JobSearch/Applications/<application-slug>/CV/<output>.odt
+tools/py CV/Scripts/align_md.py <private-draft.md> <private-template.odt> \
+  <private-blocks.md> --bindings <private-bindings.json> --report <private-report.json>
 ```
 
-The number of source paragraphs and bullets **does not have to match the
-template's block count**. This is an aligner capability, not permission to
-add or remove substantive CV content during ordinary tailoring. An ordered
-paragraph-sequence alignment with fuzzy text
-matching maps the source text onto the template's blocks:
+The JSON has `fields` mapping each template unit ID to a list of zero-based
+source-unit indices, and `fixed` explicitly listing units inherited unchanged.
+A consecutive bullet run uses its comma-joined block IDs as the key. Example:
+`{"fields":{"p000":[0],"p001":[1,2],"p003,p004":[3]},"fixed":["p002"]}`.
+Indices refer to `parse_source` units (headings, paragraphs and bullet runs), not
+source lines. Every source unit must be consumed exactly once in order; every
+template unit must be bound or fixed. Multiple prose units join with explicit
+line breaks only when the binding requests it. A tagline never absorbs a
+neighbour automatically. Binding review is a migration step before approval;
+retain the resulting block IDs for subsequent edits.
 
-- Consecutive `- ` lines form a bullet run. A run is matched to a run of template
-  bullet blocks and the source bullets are distributed across them, one block per
-  bullet where they fit and extra `- ` lines inside a block where they do not.
-  Blocks with no source bullet are emitted empty. Preserve the user's chosen
-  points during ordinary tailoring.
-- Headings match headings (`#`/`##`/`###`), so section order and hierarchy are
-  preserved. A multi-line template block (for example the positioning statement)
-  absorbs the whole run of consecutive source paragraphs.
-- Template blocks with no source match keep the reference baseline. This is why
-  contact details, nationality and other reference lines can be omitted from the
-  plain draft and still appear in the render; every fallback is listed in the
-  report.
-- Source units that match no block are reported and dropped. Review them: a
-  dropped heading or paragraph is usually guidance text that should not be in the
-  CV, but it can also indicate a misalignment.
-
-Plain-Markdown rules for a clean alignment:
-
-- Use `#`, `##` and `###` for the name, sections and sub-sections; the H1 becomes
-  the name line and an editorial subtitle after an em dash is removed.
-- Keep one paragraph (or bullet) per line; use a two-space Markdown hard break
-  for an intentional line break inside one block.
-- Do not rely on Markdown formatting. `cv.py` prints `**bold**`, links and code
-  spans literally, and `align_md.py` strips them because the ODT supplies the
-  styles.
-- For each employer, write `### Employer`, `Role | Dates`, `Location`, then a
-  blank line before the bullets. A blank line between role/dates and location
-  is optional. Both forms fold the employer, role and dates into the
-  tab-aligned heading while assigning the location to the following block.
-  Do not place the location on the role/date line. Keep locations explicit in
-  the plain draft for review; if one is intentionally omitted, confirm that
-  the following block retains the *correct unchanged* baseline location.
-
-The generated file is an intermediate review artefact, not the final CV. Check
-the report and the block text before rendering: every explicit location must
-appear once in its following prose block, never inside its employer heading;
-no substantive source units may be dropped. Inspect each baseline fallback,
-including unchanged locations, rather than treating fallback as a fix for a
-drafting error. Then render the checked block file and inspect the resulting
-ODT/PDF for duplicated or misplaced text. Alignment fixes text placement
-only; it does not guarantee the page allocation, so run the layout preflight
-on the rendered PDF. If a section overruns onto another page, do not trim or
-rewrite the text: leave the render as generated and report the overflow so the
-user can fix the wording.
+`--migration-preview` offers the old fuzzy matching as a review aid only. It
+marks the result `UNAPPROVED CV MIGRATION` outside the blocks, so the renderer
+rejects it. Inspect all drops, fallbacks and placements locally through the
+privacy workflow; correct the mapping and obtain approval before removing the
+marker. A successful preview command is never permission to render. The old
+multiline absorption and title-subtitle deletion have been removed.
 
 ## Translate a CV
 

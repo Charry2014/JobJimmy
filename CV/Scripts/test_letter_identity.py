@@ -2,8 +2,11 @@
 import io
 from contextlib import redirect_stdout, redirect_stderr
 import json
+import hashlib
+import os
 from pathlib import Path
 import tempfile
+import subprocess
 import unittest
 import zipfile
 from unittest.mock import patch
@@ -145,4 +148,65 @@ class IdentityTests(unittest.TestCase):
 
         with patch.object(cl.shutil, 'which', return_value='/usr/bin/true'), patch.object(cl.subprocess, 'run', side_effect=convert):
             self.assertEqual(cl.export_pdf(odt, final), 1)
+            self.assertEqual(cl.export_pdf(odt, final), 1)
         self.assertTrue(final.exists())
+
+    def test_timeout_preserves_existing_pdf_and_uses_isolated_profile(self):
+        odt, final = self.root / 'letter.odt', self.root / 'letter.pdf'
+        odt.write_bytes(b'synthetic odt')
+        final.write_bytes(b'previous PDF')
+        with patch.object(cl.shutil, 'which', return_value='/usr/bin/true'), \
+             patch.object(cl.subprocess, 'run', side_effect=subprocess.TimeoutExpired('office', 120)) as run:
+            with self.assertRaisesRegex(ValueError, 'timed out'):
+                cl.export_pdf(odt, final)
+        self.assertEqual(final.read_bytes(), b'previous PDF')
+        self.assertEqual(run.call_args.kwargs['timeout'], 120)
+        self.assertTrue(any(arg.startswith('-env:UserInstallation=file:')
+                            for arg in run.call_args.args[0]))
+
+    def test_overlapping_and_out_of_range_anchors_fail_closed(self):
+        anchors = {name: {'index': i, 'count': 1, 'text': name}
+                   for i, name in enumerate(cl.SECTIONS)}
+        config = self.root / 'anchors.json'
+        for index in (0, 8):
+            anchors['Signature']['index'] = index
+            config.write_text(json.dumps({'anchors': anchors, 'paragraph_count': 8}))
+            with self.assertRaisesRegex(ValueError, 'overlap or exceed'):
+                cl.load_anchors(config)
+
+    @unittest.skipUnless(os.environ.get('JOBJIMMY_TEST_LIBREOFFICE') == '1',
+                         'Opt-in live LibreOffice test')
+    def test_live_build_and_rebuild(self):
+        import build_documents
+        # Let Writer create a complete package, unlike the deliberately minimal
+        # XML packages used by unit tests.
+        text = self.root / 'native-template.txt'
+        text.write_text('\n'.join(cl.SECTIONS) + '\nSignature contacts')
+        executable = cl.shutil.which('soffice') or '/Applications/LibreOffice.app/Contents/MacOS/soffice'
+        result = subprocess.run(
+            [executable, '-env:UserInstallation=' + (self.root / 'fixture-profile').as_uri(),
+             '--headless', '--convert-to', 'odt', '--outdir', str(self.root), str(text)],
+            capture_output=True, timeout=120)
+        template = self.root / 'native-template.odt'
+        self.assertEqual(result.returncode, 0)
+        self.assertTrue(template.is_file(), 'Writer could not create the synthetic template')
+        with zipfile.ZipFile(template) as archive:
+            paragraphs = cl.cv.paragraphs(cl.D.parseString(archive.read('content.xml')))
+        texts = [cl.visible(p) for p in paragraphs]
+        anchors = self.root / 'anchors.json'
+        anchors.write_text(json.dumps({
+            'paragraph_count': len(paragraphs),
+            'anchors': {name: {'index': texts.index(name),
+                               'count': 2 if name == 'Signature' else 1,
+                               'text': name} for name in cl.SECTIONS}}))
+        def pin(name):
+            path = self.root / name
+            return {'path': name, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+        profile = self.root / 'build.json'
+        profile.write_text(json.dumps({'schema': 1, 'kind': 'letter',
+                                       'template': pin('native-template.odt'), 'anchors': pin('anchors.json'),
+                                       'identity': 'identity.json'}))
+        output = self.root / 'built.odt'
+        for _ in range(2):
+            build_documents.build(self.draft, profile, output)
+            self.assertEqual(cl.pdf_page_count(output.with_suffix('.pdf')), 1)

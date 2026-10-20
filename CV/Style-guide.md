@@ -100,7 +100,7 @@ layout changes. Treat borderline results as a prompt for visual review.
 
 Work with the user in the plain Markdown draft
 (`JobSearch/Applications/<application-slug>/CV/<application>-cv-draft.md`) until the text is
-correct. Do not render ODT/PDF during wording iterations unless requested; fold the
+correct. Do not render ODT/PDF during wording iterations unless requested; build the
 agreed draft into block-marked Markdown (`<application>-blocks.md`) before
 rendering. Keep the intended page structure while drafting; exact layout validation
 follows text review.
@@ -125,7 +125,7 @@ follows text review.
    the same environment. Baseline underfill is diagnostic, not permission to
    waive the tuned CV's failure. Report the page and measured space; ask the
    human to accept the exception explicitly or resume content creation with
-   relevant sourced evidence. Rereview the added text before refolding and
+   relevant sourced evidence. Rereview the added text before rebuilding and
    rendering. Do not fill space automatically or change page breaks to mask it.
 
 ```sh

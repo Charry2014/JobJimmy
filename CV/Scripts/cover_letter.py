@@ -56,6 +56,14 @@ def load_anchors(path=None):
         raise ValueError('Anchor configuration must contain a positive "paragraph_count".')
     if spacer is not None and (not isinstance(spacer, int) or spacer < 0):
         raise ValueError('Anchor configuration "body_spacer_index" must be a non-negative integer or null.')
+    occupied = set()
+    for index, count, _ in parsed.values():
+        positions = set(range(index, index + count))
+        if index + count > paragraph_count or occupied & positions:
+            raise ValueError('Anchor ranges overlap or exceed the template.')
+        occupied.update(positions)
+    if spacer is not None and (spacer >= paragraph_count or spacer in occupied):
+        raise ValueError('Body spacer must be outside the field ranges.')
     return parsed, paragraph_count, spacer
 
 
@@ -205,15 +213,19 @@ def export_pdf(odt, output):
     check_output(output, odt)
     if output.suffix.lower() != '.pdf' or odt.resolve() == output.resolve():
         raise ValueError('Export requires a distinct .pdf output path.')
-    if output.exists():
-        raise ValueError('Final PDF already exists; review or version it before replacing.')
     soffice = shutil.which('soffice') or '/Applications/LibreOffice.app/Contents/MacOS/soffice'
     if not Path(soffice).is_file():
         raise ValueError('LibreOffice is unavailable; no final PDF written.')
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='letter-export-', dir=output.parent) as temporary:
-        result = subprocess.run([soffice, '--headless', '--convert-to', 'pdf',
-                                 '--outdir', temporary, str(odt)], capture_output=True)
+        try:
+            profile = (Path(temporary) / 'profile').resolve().as_uri()
+            result = subprocess.run([soffice, '-env:UserInstallation=' + profile,
+                                     '--headless', '--convert-to', 'pdf',
+                                     '--outdir', temporary, str(odt.resolve())],
+                                    capture_output=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            raise ValueError('LibreOffice export timed out; previous PDF retained.') from None
         rendered = Path(temporary) / (odt.stem + '.pdf')
         if result.returncode or not rendered.is_file():
             raise ValueError('LibreOffice PDF export failed; no final PDF written.')

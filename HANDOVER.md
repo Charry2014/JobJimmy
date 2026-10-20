@@ -8,6 +8,23 @@ in `JobSearch/HANDOVER.md`; never name real applications or people here. Applica
 truth for each opportunity: this handover is a snapshot, not permission to
 submit anything or an instruction to redo completed work.
 
+## Mechanical document builds — 2026-10-20
+
+Direct workflow repair: approved extracted CV drafts now retain hidden block IDs;
+plain drafts have explicit binding migration and separately marked fuzzy previews.
+Multiline absorption and title truncation were removed. Tagline phrase limits are
+hard errors. A shared pinned-profile build stages ODT/PDF, isolates LibreOffice,
+checks text and CV tagline geometry/layout, retries the permitted letter gap once,
+and publishes the validated pair with rollback on ordinary write failure.
+Private profiles require local template calibration; no private records were read
+or migrated in this engine change. See `CV/README.md` for the version-1 contract.
+
+Validation: CV suite 145 tests (125 passed, 20 skipped), tooling suite 32 passed;
+13 letter tests including the opt-in live LibreOffice build/rebuild passed using
+PyMuPDF 1.26.7. Changed-file and deep privacy screens and diff whitespace checks
+passed. Static diagnostics retain existing DOM typing issues and optional-package
+resolution warnings; this was not a clean static-type-check run.
+
 ## Combined rendering completion — 2026-10-09
 
 Closed an instruction gap between the independent CV and letter skills: a

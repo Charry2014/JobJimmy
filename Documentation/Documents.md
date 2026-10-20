@@ -180,53 +180,29 @@ existing workflow. See the [agent sequence](Agent-Reference/Documents.md#english
 
 ## Tailor for an application
 
-> Use my chosen baseline and this application's advert to prepare a plain
-> Markdown CV draft. Preserve the baseline's wording except where a specific
-> requirement warrants a supported change. List each targeted change and its
-> evidence. Decide the final language from the advert and application instructions.
-> For German output, work through English review rounds with me first and wait
-> until we agree the English text is ready before translating. Do not render yet.
+Choose one baseline and preserve its hidden block comments when editing an
+extracted CV. Obsidian reading view hides them. This lets the renderer place
+approved text directly, without matching prose to template paragraphs. For the
+personal-master workflow, retain the existing body Markdown schema. Existing
+plain CV drafts need a one-time reviewed migration; see the
+[tooling reference](../CV/README.md#start-from-plain-markdown-align_mdpy).
 
-For agents, follow `.kilo/skills/tailor-cv/SKILL.md` step by step. Store the
-draft in the application's `CV/` folder. Review factual claims, tone,
-language and chronology before approving it. A request to tailor does not mean
-rewriting every bullet or changing identity/permanent sections.
-
-For approach A, render the accepted body draft with `populate_cv.py` as above.
-For approach B, map a plain draft back onto the chosen extracted template with
-`align_md.py`, then render. The following paths illustrate a fictional application;
-replace the slug with your existing application folder:
+After wording approval, build the current ODT/PDF pair in one command:
 
 ```sh
-tools/py CV/Scripts/align_md.py \
-  JobSearch/Applications/2026-09-example-lead/CV/example-cv-draft.md \
-  JobSearch/Templates/Manager.odt \
-  JobSearch/Applications/2026-09-example-lead/CV/example-blocks.md \
-  --report JobSearch/Applications/2026-09-example-lead/CV/example-blocks-report.json
+JOBJIMMY_PY_WITH="pymupdf==1.26.7" tools/py CV/Scripts/build_documents.py \
+  JobSearch/Applications/<application-slug>/CV/<document>.md \
+  JobSearch/Templates/<profile>-build.json \
+  JobSearch/Applications/<application-slug>/CV/<document>.odt
 ```
 
-Review the report before continuing. Unmatched source text can be dropped;
-unmatched template content can retain baseline wording. Resolve any unintended
-omission or fallback, then:
-
-```sh
-tools/py CV/Scripts/cv.py render \
-  JobSearch/Applications/2026-09-example-lead/CV/example-blocks.md \
-  JobSearch/Templates/Manager.odt \
-  JobSearch/Applications/2026-09-example-lead/CV/example-cv.odt
-```
-
-Export in Writer, or with LibreOffice on your PATH:
-
-```sh
-soffice --headless --convert-to pdf \
-  --outdir JobSearch/Applications/2026-09-example-lead/CV \
-  JobSearch/Applications/2026-09-example-lead/CV/example-cv.odt
-```
-
-On macOS, the executable is commonly
-`/Applications/LibreOffice.app/Contents/MacOS/soffice`; use that quoted path if
-`soffice` is not on PATH. Automatic discovery in `populate_cv.py` checks that path.
+Set up and validate the private template profile once using the
+[build profile contract](../CV/README.md#validated-document-builds). It pins the
+layout/template version and records tagline limits and its reserved page area.
+Both outputs are replaced only after content and layout checks pass. If a build
+fails, previous files remain but are outdated relative to the revised source.
+A long tagline or overflow needs a wording decision; the renderer never trims it.
+Inspect final pages locally before use.
 
 ## Change the layout safely
 
@@ -259,80 +235,20 @@ wording to force a page count.
 
 ## Write a cover letter
 
-> Draft a cover letter for this application, using my strongest relevant evidence
-> and sourced company research. For German output, draft and refine English with
-> me before translating the agreed text. Use natural first-person prose.
-> Leave identity fields for local insertion. Do not render
-> or send it yet.
+Use `cover_letter.py init` to create a new source, or edit the current source in
+place. Retain the eight English field headings: Sender, Date, Recipient, Subject,
+Salutation, Body, Closing and Signature. Write values in the application language,
+using plain prose and blank lines between body paragraphs. Keep local identity
+placeholders in Sender and Signature; the profile can insert contacts locally.
 
-Use the eight-section [Markdown starter](../CV/Templates/Cover-Letter.md).
-The `init` command copies it into a private file:
-
-```sh
-tools/py CV/Scripts/cover_letter.py init JobSearch/Outputs/letter-prose.md
-```
-
-Complete Date, Recipient, Subject, Salutation, Body and Closing. For the
-model-facing draft, put `{{local sender}}` in Sender and `{{local signature}}` in
-Signature. Create your private identity JSON locally using the format in the
-[technical reference](../CV/README.md#local-cover-letter-identity-insertion).
-Do not paste that JSON into a hosted assistant. Assemble a complete private draft:
-
-```sh
-tools/py CV/Scripts/cover_letter.py hydrate-identity \
-  JobSearch/Outputs/letter-prose.md \
-  JobSearch/Templates/letter-identity.json \
-  JobSearch/Outputs/letter.md
-```
-
-The signature retains name, phone and email. The source prose remains unchanged.
-You can now insert the reviewed text into your own Writer letter and export PDF.
-
-For agents, follow `.kilo/skills/write-cover-letter/SKILL.md` step by step.
-**Automatic cover-letter ODT rendering needs a matching private template.**
-This attached private vault includes the user's preferred German layout as
-`letter-template-de.odt`/`letter-anchors-de.json`, and the matching English
-layout as `letter-template-en.odt`/`letter-anchors-en.json`. The identity JSON
-has been extracted locally from the user's example. Its original is backed up
-privately as `letter-example-original.odt`; do not send it to a remote model.
-The older `letter-template.fodt` is not the source of these updated layouts.
-For your own layout, supply a private compatible
-ODT and matching anchors describing its paragraph positions. Merely renaming an
-arbitrary letter is insufficient. See
-[template configuration](../CV/Templates/README.md#cover-letter). Then run:
-
-```sh
-tools/py CV/Scripts/cover_letter.py render \
-  JobSearch/Outputs/letter.md JobSearch/Outputs/letter.odt \
-  --template JobSearch/Templates/letter-template-en.odt \
-  --config JobSearch/Templates/letter-anchors-en.json
-```
-
-The example is for `document_language: en` on the linked research note. For
-`de`, use `letter-template-de.odt` with `letter-anchors-de.json`. The unsuffixed
-`letter-template.odt` / `letter-anchors.json` is only a German alias, not the
-default for other languages. Keep the ODT and anchor file paired; neither contains the
-example's original letter prose or identity.
-
-Export through the guarded command, not an unchecked Writer conversion:
-
-```sh
-tools/py CV/Scripts/cover_letter.py export-pdf \
-  JobSearch/Outputs/letter.odt JobSearch/Outputs/letter.pdf
-```
-
-This creates a final PDF only if it can verify exactly one page. On overflow,
-retry **once** by rerunning the original language-specific `render` command
-with `--compact-title-gap`, the same Markdown and the same ODT path, then repeat
-`export-pdf`. That flag removes only the empty paragraph between Subject and
-salutation. If the retry still overflows or the gap is absent, stop and ask the
-user how to proceed; do not explore other spacing or edit the wording yourself.
-Check that the linked icon survives in the bottom-right
-corner. The exporter refuses to overwrite an existing PDF.
-
-If no compatible private letter template is available, use manual Writer
-assembly. Keep the final Markdown, ODT and PDF in the application's `CV/`
-folder, link them from the application and record a `document-added` activity.
+After wording approval, use the same build command above with the letter's
+language-specific profile. It pins the matching private template and anchor
+configuration, supplies local identity if needed, and requires one PDF page.
+The known subject/salutation spacing retry is automatic. No other spacing or
+wording changes are made. Failure retains the old pair and reports a failed
+current build. There is no need to create a second hydrated Markdown source or
+manually delete an older PDF to rerun. Inspect the letter locally, including its
+signature and linked icon. See the [letter syntax and identity reference](../CV/README.md#cover-letters-plain-markdown-to-odtpdf).
 
 ## Optional tool: English-to-German CV translation
 
