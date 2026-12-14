@@ -5,6 +5,12 @@ description: Draft a cover letter in plain Obsidian Markdown, then locally merge
 
 # Write a cover letter
 
+**Commands:** every routine command in this workflow (bundle, writer call,
+restore, Jev check, render, activity note) is spelled out in
+[`Standard-Actions.md`](../../../Documentation/Agent-Reference/Standard-Actions.md)
+(sections 8–14). Copy the command from there; never run `--help` or read a script's
+source to find a flag.
+
 For rendering requests, follow
 `Documentation/Agent-Reference/Documents.md#rendering-scope-and-completion`.
 When "render to PDF" follows work on both CV and cover letter, render both using
@@ -19,6 +25,8 @@ nothing there; locate the letter template pair with `ls`/`find` or the exact
 path (root `AGENTS.md` "Locating CV and cover-letter templates" lists the
 `letter-template-<lang>.odt`/`letter-anchors-<lang>.json` pairs) and never treat
 an empty glob as a missing template.
+For drafting or revision, first run the [drafting model choice](../../../Documentation/Agent-Reference/Documents.md#choose-the-drafting-model)
+with the user, before preparing the safe bundle. Skip it for rendering only.
 Never send a completed letter, identity JSON or PDF to a
 remote model. Run `tools/py CV/Scripts/jobflow.py bundle <slug>` and read only
 the checked safe copies it prints (advert, notes, company research, knowledge
@@ -54,8 +62,8 @@ for syntax and failure modes.
    or contact details.
 2. **Write the prose through the `writer` subagent, one document per call.**
    Do not write the letter prose yourself, and never draft the letter and the
-   CV in the same step. Call the `writer` subagent (`.kilo/agents/writer.md`, a
-   stronger drafting model that reads only the safe bundle) with: the bundle
+   CV in the same step. Call the `writer` subagent (`.kilo/agents/writer.md`)
+   with the selected model as the `task` override. In the brief give the bundle
    folder as a project-relative path, `letter`, the exact output file name
    (below), the drafting language and the user's revision notes. It reads the
    voice guides in full and writes natural, warm, first-person prose that
@@ -66,9 +74,9 @@ for syntax and failure modes.
    letter that would fit another application unchanged, or that lacks the
    starter's eight `##` field headings, is not a draft: send it back before
    presenting it. Then run `restore` and read the restored draft only
-   through a new bundle. If the `writer` subagent is unavailable, say so and
-   write the prose yourself under the same rules, after reading the guides in
-   full.
+   through a new bundle. If the Writer cannot run on the selected model,
+   follow the drafting model choice's failure handling; do not draft in the
+   session as a fallback.
 3. **Save the draft as an editable Markdown file.** Every drafting or revision
    request must restore the actual `.md` file into
    `JobSearch/Applications/<application-slug>/CV/` (`jobflow.py restore`) before presenting it for

@@ -7,32 +7,55 @@ of any page.
 
 ## Edits and tailoring
 
-Choose one reference in [[CV/References/README|the references index]] and copy it
-before editing, using its matching document template. The supplied CV is the
-starting text, not just a formatting shell. Do not substitute another
-application's draft or combine baselines into a new CV.
+**The baseline is the foundation, and it is not rewritten.** Choose one reference
+in [[CV/References/README|the references index]] (for this vault, `Manager` or
+`VP-CTO`) and copy it before editing, using its matching document template. The
+supplied CV is the text of the application, not a loose guide to write a new CV
+from. Do not substitute another application's draft or combine baselines into a
+new CV. Its prose, voice, sentence shapes, bullet lengths and order are the
+standard every changed line has to match.
 
-The baseline is good, reviewed text: it is the starting point and the default
-wording. Tailoring changes it **selectively, to target the specific requirements
-of the job**: reword a point, reorder bullets within their section, foreground
-relevant evidence, replace a less relevant point with a more relevant supported
-one, or add a short supported detail.
+Tailoring is **clinical and targeted**: the smallest edit that makes the evidence
+for this advert easier to see. The permitted moves are:
 
-**Tailoring is mandatory for every application, never optional.** Every CV
-draft, at least:
+- **reorder** bullets within their own employer or section so the evidence the
+  advert asks for leads;
+- **swap words** for the advert's own terms where they describe the same
+  evidence truthfully ("programme" for "project", "platform engineering" for
+  "infrastructure"), changing a word or a short phrase, not the sentence;
+- **replace** a less relevant bullet or phrase with a more relevant one from the
+  experience library (the bundle's `knowledge/` articles), one for one, so the
+  bullet count and page allocation stay as they are;
+- **add a short supported detail** (scope, number, outcome) to an existing
+  bullet.
 
-- **rewrites the taglines and the profile for this role**: re-angled toward
-  the advert's key requirements and terms, from the same evidence and at about
-  the same length. A one- or two-word tweak is not a rewrite;
-- **reorders and rewords the bullets in every work-history entry** so the
-  evidence for the advert's requirements leads, using the advert's terms where
-  they describe the evidence truthfully. Bullets that no requirement touches
-  keep the baseline wording.
+**Not allowed: wholesale rewriting.** Do not rewrite the taglines, the profile,
+the expertise lines or a work-history entry as new prose, do not paraphrase
+bullets that no requirement touches, and do not re-angle the career story. Every
+line that the advert does not call for keeps the baseline wording, character for
+character. Taglines and profile change only by word swaps or by a short phrase
+replaced from the experience library; they keep the baseline's sentence
+structure and length. A draft in which most blocks differ from the baseline is
+wrong, however good the new prose reads.
 
-`jobflow.py restore` and `render --cv` flag a draft with fewer than three
-changes or with taglines and profile unchanged or only lightly edited. A
-flagged draft is not presented as a draft: tailor it, or get the user's
-explicit agreement to keep the baseline text.
+**The prose chosen must match the template.** Anything that is not baseline text,
+whether a swapped phrase or a bullet brought in from the experience library,
+is adapted to the baseline: the same implied first person, tense and active
+verb opening, UK spelling, level of detail and approximate length as the
+bullets next to it. Library wording is edited to fit the baseline's voice; it is
+never pasted in with its own style.
+
+**Tailoring is judged per advert, not forced.** A baseline that already fits the
+advert may change in only a few places; make as few edits as the advert warrants,
+and do not invent changes to reach a quota. Every change has a specific
+requirement behind it, recorded in the change list.
+
+`jobflow.py restore` and `render --cv` print counts of changed, moved, replaced
+and heavily rewritten blocks and flag a draft that rewrites the baseline
+wholesale (a large share of blocks changed, several blocks with little left of
+the baseline wording, or a rewritten profile). A flagged draft is not presented
+as a draft: revert it toward the baseline and redo it with targeted edits, or
+get the user's explicit agreement to the wider rewrite.
 
 Weigh every change: the value of the information it adds for this job against
 the cost of the information no longer included, whether displaced, shortened or
@@ -42,14 +65,13 @@ a strong baseline point would be lost, or the value for the role is ambiguous),
 stop and ask the user to decide, presenting the options. Do not silently skip
 the change and do not silently make it.
 
-**An unchanged baseline is not a tailored CV.** Record a tailoring change list
-outside the CV: requirement → change → what was displaced, plus the open
-decisions put to the user.
+Record a tailoring change list outside the CV: requirement → change → what was
+displaced, plus the open decisions put to the user.
 
 Hard boundaries stay: no invented claims, dates, titles or metrics; no redesign
-of the layout or page allocation; the rewritten taglines and profile re-angle
-the same evidence, with no new claims and no new career narrative; no change to chronology or section order. Keeping headings and block
-markers is necessary but not sufficient.
+of the layout or page allocation; no new career narrative; no change to
+chronology or section order; no moving bullets between employers. Keeping
+headings and block markers is necessary but not sufficient.
 
 Make required tense/voice corrections with the smallest possible wording change.
 For another language, retain the tailored source Markdown and translate

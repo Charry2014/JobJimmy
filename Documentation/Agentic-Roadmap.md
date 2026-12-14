@@ -45,9 +45,9 @@ required. Reopen the app and verify no `.obsidian/` state is recreated in the
 public project.
 [Official configuration documentation](https://obsidian.md/help/configuration-folder).
 
-OpenAI API retention controls are endpoint-specific and separate from third-party
+OpenAI API retention controls are endpoint-specific and separate from third-party <!-- privacy-screen: allow -->
 MCP policies; they do not certify an agent session signed in through another
-product. [Official data controls](https://developers.openai.com/api/docs/guides/your-data).
+product. [Official data controls](https://developers.openai.com/api/docs/guides/your-data). <!-- privacy-screen: allow -->
 
 ## Priority 1: consolidate workflow and validation
 

@@ -27,15 +27,18 @@ contacts, names, restored text) never appear in the output.
   restore   Restore the model's drafts from the bundle's out/ folder into the
             application's CV/ folder, refusing a draft the user changed since
             the bundle was made. A source CV draft is compared with the
-            bundled baseline: counts only, with a warning when the draft is
-            near-identical or its profile was not rewritten (an unchanged
-            baseline is not a tailored CV).
+            bundled baseline: counts only, with a warning when the draft
+            rewrites the baseline wholesale (tailoring is clinical and
+            targeted; a light or absent edit never warns).
   render    Fold, render and export the CV and/or the letter with every
             mechanical check; stop with a reason on anything unexpected. The
             CV render repeats the tailoring comparison as a warning.
 
 Never pass the policy, token registry, inbox originals or restored documents
 to a remote model.
+
+Agents: do not run --help; the exact commands, arguments, outputs and stop
+rules for every step are in Documentation/Agent-Reference/Standard-Actions.md.
 """
 import argparse
 import datetime
@@ -584,12 +587,19 @@ SOURCE_CV = re.compile(r".+-cv-draft(?:-en)?\.md")
 # Knowledge articles that set the candidate's voice; every bundle carries them.
 VOICE_GUIDES = ("Writing-guide", "Reasoning-profile")
 COMMENT = re.compile(r"<!--.*?-->", re.S)
-# Fewer changed blocks plus moved bullets than this is not a tailored CV.
-MIN_TAILORING_EDITS = 3
-# A profile paragraph counts as rewritten for the role only when its word
-# overlap with the closest baseline paragraph is below this ratio; a one- or
-# two-word tweak stays above it.
-PROFILE_REWRITE = 0.8
+# Tailoring is clinical and targeted; the baseline is never rewritten wholesale.
+# A changed block counts as rewritten past recognition when the best word
+# overlap with any baseline block is below this ratio; word swaps and short
+# phrase replacements stay above it.
+BLOCK_REWRITE = 0.5
+# A profile paragraph counts as rewritten when its overlap with the closest
+# baseline paragraph is below this ratio.
+PROFILE_REWRITE = 0.5
+# More than this share of content blocks changed is a wholesale rewrite.
+MAX_CHANGED_SHARE = 1 / 3
+# More blocks than this rewritten past recognition is a wholesale rewrite; a
+# few one-for-one replacements from the experience library are expected.
+MAX_REWRITTEN_BLOCKS = 3
 # Opening paragraphs shorter than this are taglines or contact lines, too short
 # for a stable overlap ratio; the check measures the profile prose.
 PROFILE_MIN_WORDS = 10
@@ -632,14 +642,18 @@ def tailoring_counts(baseline_text, draft_text):
     from collections import Counter
     base, draft = cv_blocks(baseline_text), cv_blocks(draft_text)
     unused = Counter(text for _, _, text, _ in base)
+    base_words = [text.split() for _, _, text, _ in base]
     opening_base = [text.split() for *_, text, opening in base
                     if opening and len(text.split()) >= PROFILE_MIN_WORDS]
-    changed = profile_rewritten = 0
+    changed = profile_rewritten = rewritten = 0
     for _, _, text, opening in draft:
         if unused[text]:
             unused[text] -= 1
             continue
         changed += 1
+        words = text.split()
+        rewritten += max((difflib.SequenceMatcher(None, words, other, autojunk=False).ratio()
+                          for other in base_words), default=0.0) < BLOCK_REWRITE
         if opening and len(text.split()) >= PROFILE_MIN_WORDS:
             closest = max((difflib.SequenceMatcher(None, text.split(), words, autojunk=False).ratio()
                            for words in opening_base), default=0.0)
@@ -656,29 +670,30 @@ def tailoring_counts(baseline_text, draft_text):
         matcher = difflib.SequenceMatcher(None, shared_base, shared_draft, autojunk=False)
         moved += len(shared_draft) - sum(block.size for block in matcher.get_matching_blocks())
     return {"blocks": len(draft), "changed": changed, "removed": sum(unused.values()), "moved": moved,
-            "profile": len(opening_base), "profile_rewritten": profile_rewritten}
+            "rewritten": rewritten, "profile": len(opening_base), "profile_rewritten": profile_rewritten}
 
 
 def tailoring_report(counts, baseline):
-    """One status line and whether the draft is near-identical to its baseline."""
+    """One status line and whether the draft rewrites its baseline wholesale."""
     line = (f"{counts['changed']} of {counts['blocks']} content blocks changed, {counts['moved']} bullet(s) "
             f"moved, {counts['removed']} baseline block(s) removed, "
+            f"{counts.get('rewritten', 0)} block(s) rewritten past recognition, "
             f"{counts.get('profile_rewritten', 0)} of {counts.get('profile', 0)} profile paragraph(s) "
             f"rewritten, compared with baseline {baseline}")
-    few = counts["changed"] + counts["moved"] < MIN_TAILORING_EDITS
-    # The profile is rewritten for every job; contact lines never change.
-    stale_profile = counts.get("profile", 0) > 0 and counts.get("profile_rewritten", 0) == 0
-    if few:
-        line += ("; NEAR-IDENTICAL to the baseline: an unchanged baseline is not a tailored CV. Tailor "
-                 "it to the job's requirements: rewrite the taglines and profile for the role, reorder "
-                 "and reword the bullets toward the advert, weigh each change against what it "
-                 "displaces, put unclear trade-offs to the user, or get the user's explicit agreement "
-                 "to keep the baseline")
-    elif stale_profile:
-        line += ("; NOT TAILORED: profile unchanged or only lightly edited. Rewrite the taglines and "
-                 "profile for this role from the same evidence, or get the user's explicit agreement to "
-                 "keep them")
-    return line, few or stale_profile
+    reasons = []
+    if counts["blocks"] and counts["changed"] / counts["blocks"] > MAX_CHANGED_SHARE:
+        reasons.append("more than a third of the blocks changed")
+    if counts.get("rewritten", 0) > MAX_REWRITTEN_BLOCKS:
+        reasons.append("several blocks keep little of the baseline wording")
+    if counts.get("profile_rewritten", 0) > 0:
+        reasons.append("a profile paragraph keeps little of the baseline wording")
+    if reasons:
+        line += ("; WHOLESALE REWRITE (" + "; ".join(reasons) + "): the baseline is the foundation and is "
+                 "not rewritten. Revert toward the baseline and redo it with targeted edits only "
+                 "(reorder bullets, swap words for the advert's terms, replace a less relevant point "
+                 "one for one, add a short supported detail, all in the baseline's voice), or get the "
+                 "user's explicit agreement to the wider rewrite")
+    return line, bool(reasons)
 
 
 def best_tailoring(baselines, draft_text):
@@ -863,21 +878,42 @@ def render_cv(vault, slug, baseline, language, accept_fallbacks=False, replace=F
         lines.append(("tailoring: WARNING " if near else "tailoring: ") + line)
     if pdf.exists() and not replace:
         raise StepFailure(lines, "a final CV PDF exists; rerun with --replace once the user approves replacing it")
-    code, _ = run_script("align_md.py", draft, odt_template, blocks, "--report", report)
+    # Text is never dropped and the ODT is always written once the draft folds: every
+    # later problem is collected in `blockers`, which only withhold the final PDF.
+    code, _ = run_script("align_md.py", draft, odt_template, blocks, "--report", report, "--keep-unplaced")
     if code:
         raise StepFailure(lines, "fold failed (align_md.py); check the draft's structure")
     data = json.loads(report.read_text(encoding="utf-8"))
-    dropped, fallbacks = len(data["dropped_source"]), len(data["fallback_blocks"])
-    lines.append(f"fold: {data['pairs']} matched, {fallbacks} baseline fallbacks, {dropped} source units dropped")
-    if dropped:
-        raise StepFailure(lines, "draft text was dropped by the fold; correct the draft structure and rerun")
+    unplaced, fallbacks = len(data["dropped_source"]), len(data["fallback_blocks"])
+    lines.append(f"fold: {data['pairs']} matched, {fallbacks} baseline fallbacks, {unplaced} unplaced source units")
+    blockers = []
+    if unplaced:
+        blockers.append(f"{unplaced} draft unit(s) matched no template block; their text is kept verbatim "
+                        "under an 'UNPLACED DRAFT TEXT' heading at the end of the ODT. Correct the draft "
+                        "structure and rerun, or move the text by hand in the ODT")
     if fallbacks and not accept_fallbacks:
-        raise StepFailure(lines, "baseline fallbacks need the user's confirmation (unchanged baseline text kept); "
-                                 "rerun with --accept-fallbacks once confirmed")
+        blockers.append("baseline fallbacks need the user's confirmation (unchanged baseline text kept); "
+                        "rerun with --accept-fallbacks once confirmed")
     code, _ = run_script("cv.py", "render", blocks, odt_template, odt)
     if code:
         raise StepFailure(lines, "ODT render failed")
-    lines.append("odt: rendered")
+    lines.append(f"odt: rendered ({odt.name})")
+    if not unplaced:
+        # With unplaced text appended the layout comparison is meaningless; skip it.
+        try:
+            blockers += preview_and_layout(vault, baseline, odt, odt_template, preview, lines, accept_layout)
+        except ValueError as error:
+            blockers.append(str(error))
+    if blockers:
+        lines.append(f"odt: written without a final PDF ({odt.name}); fix it by hand if easier and export your own PDF")
+        raise StepFailure(lines, "; ".join(blockers))
+    preview.replace(pdf)
+    lines.append("pdf: final CV PDF written")
+    return lines
+
+
+def preview_and_layout(vault, baseline, odt, odt_template, preview, lines, accept_layout):
+    """Export the preview PDF and compare its layout with the baseline; return blocking reasons."""
     preview.unlink(missing_ok=True)
     export_odt(odt, preview)
     lines.append("preview pdf: exported with the template fonts (tools/soffice environment)")
@@ -885,24 +921,22 @@ def render_cv(vault, slug, baseline, language, accept_fallbacks=False, replace=F
     uv = shutil.which("uv")
     if not config.is_file() or not uv:
         lines.append("layout: automated check unavailable (no layout profile for this baseline, or uv missing)")
-    else:
-        tailored = layout(preview, config, uv)
-        reference = layout(baseline_pdf(vault, baseline, odt_template), config, uv)
-        lines.append("layout: " + describe(tailored) + " | unchanged baseline: " + describe(reference))
-        sparse = [str(page) for page, blank in tailored["blank"].items() if blank > 5]
-        if accept_layout:
-            lines.append("layout: accepted by the user (--accept-layout); record the exception with the document")
-        elif tailored["structural"] or tailored["pages"] != reference["pages"]:
-            raise StepFailure(lines, "page allocation differs from the baseline (overflow, moved sections or page "
-                                     "count); the preview PDF is kept for inspection. Do not shrink text or move "
-                                     "breaks; ask the user")
-        elif sparse:
-            raise StepFailure(lines, f"underfill: more than five blank lines at the bottom of page(s) "
-                                     f"{', '.join(sparse)}. Show the user these figures and the baseline's; they "
-                                     "accept the space (--accept-layout) or direct sourced content changes")
-    preview.replace(pdf)
-    lines.append("pdf: final CV PDF written")
-    return lines
+        return []
+    tailored = layout(preview, config, uv)
+    reference = layout(baseline_pdf(vault, baseline, odt_template), config, uv)
+    lines.append("layout: " + describe(tailored) + " | unchanged baseline: " + describe(reference))
+    sparse = [str(page) for page, blank in tailored["blank"].items() if blank > 5]
+    if accept_layout:
+        lines.append("layout: accepted by the user (--accept-layout); record the exception with the document")
+    elif tailored["structural"] or tailored["pages"] != reference["pages"]:
+        return ["page allocation differs from the baseline (overflow, moved sections or page "
+                "count); the preview PDF is kept for inspection. Do not shrink text or move "
+                "breaks; ask the user"]
+    elif sparse:
+        return [f"underfill: more than five blank lines at the bottom of page(s) "
+                f"{', '.join(sparse)}. Show the user these figures and the baseline's; they "
+                "accept the space (--accept-layout) or direct sourced content changes"]
+    return []
 
 
 UNDERFILL = re.compile(r"blank lines at bottom")

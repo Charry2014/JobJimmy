@@ -286,20 +286,14 @@ The project `kilo.jsonc` keeps sessions cheap and predictable:
   for example when a model is rate-limited, and each switch re-sends the whole
   conversation without the prompt cache. Haiku runs the workflow: records,
   safe bundles, restore, render and checks.
-- **A stronger model for the prose only.** The `writer` subagent
-  (`.kilo/agents/writer.md`) sets its own model,
-  `openrouter/anthropic/claude-opus-5.5`, and the `tailor-cv` and
-  `write-cover-letter` skills hand it the drafting step, one document per call.
-  It reads only the checked safe bundle and writes only into the bundle's
-  `out/` folder. Haiku's own letters came out dry and its CV drafts barely
-  differed from the baseline; paying for the stronger model on one step costs
-  far less than running the whole session on it. To use another model, change
-  the `model` line in `writer.md`; Gemini 4 Argon or Carbon
-  (`openrouter/google/gemini-4-argon`, about half the price) are alternatives.
-  Every model you set must be allowed by your OpenRouter guardrails (zero data
-  retention). Your Kilo version must support project agents in `.kilo/agents/`
-  ([custom subagents](https://kilo.ai/docs/customize/custom-subagents)); check
-  that `@writer` appears in the chat's agent list.
+- **A user-selected model for the prose only.** The `tailor-cv` and
+  `write-cover-letter` skills ask you to choose a model before drafting:
+  two flagship presets, a medium preset, a budget preset, or a custom OpenRouter
+  model ID. The `writer` subagent uses that choice for one document per call,
+  reads only the checked safe bundle and writes only into its `out/` folder.
+  Every choice must be allowed by your OpenRouter guardrails (zero data
+  retention). Kilo must support project subagents and per-call model overrides;
+  see [drafting model choice](Agent-Reference/Documents.md#choose-the-drafting-model).
 - **Skills limited to JobJimmy's four.** Global skills are hidden in this
   project, so their descriptions are not re-sent with every call.
 - **No Serena or knowledge-graph MCP tools.** Disable any other global MCP
@@ -327,7 +321,7 @@ can help draft text, but cannot carry out the complete local workflow by itself.
 | --- | --- |
 | [Kilo CLI](https://kilo.ai/docs/getting-started/installing) | Start in the project root and configure its OpenRouter provider. A terminal alternative to the VS Code interface. |
 | [Claude Code](https://code.claude.com/docs/en/overview) | Use its terminal, editor or desktop coding interface with the local project folder. Explicitly load the JobJimmy instructions and relevant skill. |
-| [Codex](https://developers.openai.com/codex/quickstart) | Open the local project in its app or IDE interface, or start its CLI from the root. Give it the same instructions and task. |
+| Codex | Open the local project in its app or IDE interface, or start its CLI from the root. Give it the same instructions and task. |
 | [Cursor Agent](https://cursor.com/docs/agent/overview) and [CLI](https://cursor.com/docs/cli/overview) | Open the project folder in Cursor or start its terminal agent there; use agent tools for files and commands. |
 | Other desktop agents | Enable an appropriate local workspace/filesystem and terminal integration, then check the capabilities and privacy route before using private inputs. |
 

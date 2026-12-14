@@ -141,6 +141,30 @@ class EndToEnd(unittest.TestCase):
             positions = [markdown.index(f'<!-- cv:{bid} -->') for bid in order]
             self.assertEqual(positions, sorted(positions))
 
+    def test_keep_unplaced_carries_unmatched_text_into_the_markdown(self):
+        blocks = [block('p000', '# ', 'JANE DOE'), block('p001', '## ', 'PROFILE'),
+                  block('p002', '', 'Profile baseline.')]
+        source = ('# Jane Doe\n\n## Profile\n\nDraft profile.\n\n'
+                  '## Appendix guidance\n\nDo not include this note.\n\n- tail bullet\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            template = Path(tmp) / 'synthetic.odt'
+            mapping = synthetic_template(template, blocks)
+            sunits = align_md.parse_source(source)
+            _, tunits = align_md.load_template(template)
+            pairs, dropped, fallback = align_md.align(tunits, sunits)
+            plain, _ = align_md.build_markdown(mapping, tunits, sunits, pairs, dropped, fallback)
+            self.assertNotIn('Do not include', plain)
+            markdown, report = align_md.build_markdown(mapping, tunits, sunits, pairs, dropped,
+                                                       fallback, keep_unplaced=True)
+            self.assertIn('<!-- unplaced -->\n## Appendix guidance\nDo not include this note.\n'
+                          '- tail bullet\n<!-- /unplaced -->', markdown)
+            self.assertEqual(report['unplaced_kept_lines'], 3)
+            output = Path(tmp) / 'out.md'
+            output.write_text(markdown, encoding='utf-8')
+            self.assertEqual(cv.read_markdown(output, mapping)['p002'], 'Draft profile.')
+            self.assertEqual(cv.read_unplaced(output),
+                             ['## Appendix guidance', 'Do not include this note.', '- tail bullet'])
+
     def test_multi_line_block_keeps_its_neighbours_own_blocks(self):
         # A header whose tagline block holds several lines, followed by one
         # block per contact line. The draft keeps the tagline as one paragraph

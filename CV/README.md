@@ -101,17 +101,17 @@ two-phase path, base the plain draft on that reference; for the direct path, cop
 it into `JobSearch/Applications/<application-slug>/CV/<application>.md`. Choose exactly one
 reference and use its text as well as its matching formatting template. Do not
 start from another application's draft or blend references. The reference is
-good, reviewed text and the default wording; tailoring changes it selectively
-to target the job's specific requirements (rewording, reordering within a
-section, foregrounding, replacing a less relevant point with a more relevant
-supported one, short supported additions). Each change is weighed against what
-it displaces, including page space; when that trade-off is unclear, the user
-decides. **Tailoring is mandatory for every application:** each draft rewrites
-the taglines and profile for the role (same evidence, about the same length)
-and reorders and rewords the bullets of every work-history entry toward the
-advert's requirements; an unchanged or lightly edited reference is not a
-tailored CV, and `jobflow.py restore` flags it. Never invent claims, dates,
-titles or metrics or redesign the layout or page allocation.
+good, reviewed text and the foundation of every CV (`Manager` or `VP-CTO`); it
+is never rewritten wholesale. Tailoring is clinical and targeted: reorder bullets
+within a section, swap words for the advert's own terms, replace a less relevant
+point one for one with a more relevant one from the experience library, or add a
+short supported detail. Everything else, taglines and profile included, keeps the
+baseline wording, and any new text matches the template's voice, tense and
+length. Each change is weighed against what it displaces, including page space;
+when that trade-off is unclear, the user decides. There is no quota of changes,
+and `jobflow.py restore` flags a wholesale rewrite, not a light edit. Never
+invent claims, dates, titles or metrics or redesign the layout or page
+allocation.
 
 Follow the tailoring rules in [[CV/Style-guide]]. Apply required voice/tense
 corrections minimally. Keep the tailored source Markdown before translation,
@@ -346,9 +346,13 @@ matching maps the source text onto the template's blocks:
   contact details, nationality and other reference lines can be omitted from the
   plain draft and still appear in the render; every fallback is listed in the
   report.
-- Source units that match no block are reported and dropped. Review them: a
-  dropped heading or paragraph is usually guidance text that should not be in the
-  CV, but it can also indicate a misalignment.
+- Source units that match no block are reported and, by default, dropped. Review
+  them: a dropped heading or paragraph is usually guidance text that should not be
+  in the CV, but it can also indicate a misalignment. With `--keep-unplaced` (used
+  by `jobflow.py render`) they are instead written to an `<!-- unplaced -->`
+  section of the block file, which `cv.py render` appends verbatim to the end of
+  the ODT under an `UNPLACED DRAFT TEXT` heading, so no text is lost and the user
+  can move or delete it by hand.
 
 Plain-Markdown rules for a clean alignment:
 

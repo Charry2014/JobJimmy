@@ -181,19 +181,21 @@ existing workflow. See the [agent sequence](Agent-Reference/Documents.md#english
 ## Tailor for an application
 
 > Use my chosen baseline and this application's advert to prepare a plain
-> Markdown CV draft tailored to the advert: rewrite the taglines and profile
-> for this role and reorder and reword the bullets toward its requirements,
-> using only supported evidence. List each change and its evidence. Decide the final language from the advert and application instructions.
+> Markdown CV draft. Keep the baseline text and adapt it only in a clinical,
+> targeted way: reorder bullets, swap words for the advert's terms, or replace
+> a less relevant point with a more relevant one from my experience library,
+> using only supported evidence, in the baseline's voice. Do not rewrite the
+> baseline wholesale. List each change and its evidence. Decide the final language from the advert and application instructions.
 > For German output, work through English review rounds with me first and wait
 > until we agree the English text is ready before translating. Do not render yet.
 
 For agents, follow `.kilo/skills/tailor-cv/SKILL.md` step by step. Store the
 draft in the application's `CV/` folder. Review factual claims, tone,
-language and chronology before approving it. Tailoring is mandatory for every
-application: the agent rewrites the taglines and profile for the role and
-reorders and rewords the bullets toward the advert, and `jobflow.py restore`
-flags a draft that is the baseline with only light edits. It does not invent
-claims or change identity/permanent sections.
+language and chronology before approving it. The baseline is the foundation and
+is never rewritten wholesale: the agent makes only targeted changes, each tied
+to an advert requirement, and `jobflow.py restore` flags a draft that rewrites
+the baseline wholesale. It does not invent claims or change identity/permanent
+sections.
 
 For approach A, render the accepted body draft with `populate_cv.py` as above.
 For approach B, map a plain draft back onto the chosen extracted template with
@@ -208,7 +210,7 @@ tools/py CV/Scripts/align_md.py \
   --report JobSearch/Applications/2026-09-example-lead/CV/example-blocks-report.json
 ```
 
-Review the report before continuing. Unmatched source text can be dropped;
+Review the report before continuing. Unmatched source text can be dropped (or, with `--keep-unplaced`, kept verbatim at the end of the ODT);
 unmatched template content can retain baseline wording. Resolve any unintended
 omission or fallback, then:
 

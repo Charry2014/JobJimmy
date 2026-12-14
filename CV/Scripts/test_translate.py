@@ -26,7 +26,7 @@ class FakeResponse:
 
 class TranslationTests(unittest.TestCase):
     def setUp(self):
-        self.policy = {"models": ["openai/gpt"], "providers": ["approved-provider"],
+        self.policy = {"models": ["openai/gpt"], "providers": ["approved-provider"],  # privacy-screen: allow
                        "keep_blocks": [], "redact_values": []}
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -47,7 +47,7 @@ class TranslationTests(unittest.TestCase):
                 {"id": "p002", "text": ["Teams aufgebaut", "Lieferfähigkeit verbessert"]},
             ]})}}]
         })
-        output = translate.translate(self.source, Path(self.tmp.name) / "cv-DE.md", "secret", "openai/gpt", policy=self.policy)
+        output = translate.translate(self.source, Path(self.tmp.name) / "cv-DE.md", "secret", "openai/gpt", policy=self.policy)  # privacy-screen: allow
         actual = output.read_text(encoding="utf-8")
         self.assertIn("variant: example", actual)
         self.assertIn("<!-- cv:p001 -->\nProfil<br>Führung\tCity\n<!-- /cv:p001 -->", actual)
@@ -59,7 +59,7 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(request_body["provider"], {
             "zdr": True, "data_collection": "deny", "only": ["approved-provider"],
             "order": ["approved-provider"], "allow_fallbacks": False})
-        self.assertEqual(request_body["model"], "openai/gpt")
+        self.assertEqual(request_body["model"], "openai/gpt")  # privacy-screen: allow
         self.assertEqual(request_body["reasoning"], {"effort": "high"})
 
     def test_guidance_is_included_in_translation_prompt(self):
@@ -112,7 +112,7 @@ class TranslationTests(unittest.TestCase):
                 {"id": "p002", "text": ["Teams aufgebaut"]},
             ]})}}]
         })
-        output = translate.translate(source, Path(self.tmp.name) / "folded-de.md", "secret", "openai/gpt", policy=self.policy)
+        output = translate.translate(source, Path(self.tmp.name) / "folded-de.md", "secret", "openai/gpt", policy=self.policy)  # privacy-screen: allow
         actual = output.read_text(encoding="utf-8")
         self.assertIn("<!-- cv:p001 -->\n\n<!-- /cv:p001 -->", actual)
         self.assertNotIn("unexpected model text", actual)
@@ -130,7 +130,7 @@ class TranslationTests(unittest.TestCase):
     def test_duplicate_blocks_fail_before_network(self, urlopen):
         self.source.write_text(self.source.read_text().replace('p002', 'p001'))
         with self.assertRaisesRegex(ValueError, 'Duplicate'):
-            translate.translate(self.source, Path(self.tmp.name) / 'out.md', 'secret', 'openai/gpt', policy=self.policy)
+            translate.translate(self.source, Path(self.tmp.name) / 'out.md', 'secret', 'openai/gpt', policy=self.policy)  # privacy-screen: allow
         urlopen.assert_not_called()
 
     def test_default_output_uses_lowercase_language_suffix(self):
@@ -140,7 +140,7 @@ class TranslationTests(unittest.TestCase):
     @patch("translate.urllib.request.urlopen")
     def test_missing_policy_blocks_before_network(self, urlopen):
         with self.assertRaisesRegex(ValueError, "privacy-policy"):
-            translate.translate(self.source, Path(self.tmp.name) / "out.md", "secret", "openai/gpt")
+            translate.translate(self.source, Path(self.tmp.name) / "out.md", "secret", "openai/gpt")  # privacy-screen: allow
         urlopen.assert_not_called()
 
     @patch("translate.urllib.request.urlopen")
@@ -174,7 +174,7 @@ class TranslationTests(unittest.TestCase):
     def test_http_error_does_not_echo_payload(self, urlopen):
         urlopen.side_effect = urllib.error.HTTPError("https://example.com", 403, "denied", {}, io.BytesIO(b"sensitive echo"))
         with self.assertRaises(RuntimeError) as error:
-            translate.translate(self.source, Path(self.tmp.name) / "out.md", "secret", "openai/gpt", policy=self.policy)
+            translate.translate(self.source, Path(self.tmp.name) / "out.md", "secret", "openai/gpt", policy=self.policy)  # privacy-screen: allow
         self.assertNotIn("sensitive echo", str(error.exception))
         self.assertFalse((Path(self.tmp.name) / "out.md").exists())
 

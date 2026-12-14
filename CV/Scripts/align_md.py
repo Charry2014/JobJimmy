@@ -237,7 +237,21 @@ def line(value):
     return value
 
 
-def build_markdown(mapping, tunits, sunits, pairs, dropped, fallback):
+def unplaced_lines(sunits, indices):
+    """Source units that matched no block, as plain lines in their original order."""
+    lines = []
+    for pj in indices:
+        kind, value = sunits[pj]
+        if kind == 'bullets':
+            lines += ['- ' + item for item in value]
+        elif re.fullmatch(r'h[1-6]', kind):
+            lines.append('#' * int(kind[1]) + ' ' + value)
+        else:
+            lines.append(value)
+    return lines
+
+
+def build_markdown(mapping, tunits, sunits, pairs, dropped, fallback, keep_unplaced=False):
     # A template block whose baseline holds several lines absorbs the run of
     # consecutive source paragraphs around its pair, so a draft may write those
     # lines as separate paragraphs. The run stops at a paragraph that another
@@ -322,6 +336,12 @@ def build_markdown(mapping, tunits, sunits, pairs, dropped, fallback):
         else:
             body = value
         out += [f"<!-- cv:{block['id']} -->", body, f"<!-- /cv:{block['id']} -->", '']
+    unplaced = [pj for pj in dropped if pj not in absorbed]
+    kept = unplaced_lines(sunits, unplaced) if keep_unplaced else []
+    if kept:
+        # cv.py render appends these verbatim at the end of the ODT, so no draft
+        # text is lost; the user moves or deletes them by hand.
+        out += ['<!-- unplaced -->', *kept, '<!-- /unplaced -->', '']
     report = {
         'template_variant': mapping['variant'],
         'template_blocks': len(mapping['blocks']),
@@ -331,7 +351,8 @@ def build_markdown(mapping, tunits, sunits, pairs, dropped, fallback):
                             for pi in fallback],
         'dropped_source': [{'kind': sunits[pj][0],
                             'text': sunits[pj][1] if sunits[pj][0] != 'bullets' else sunits[pj][1][:3]}
-                           for pj in dropped if pj not in absorbed],
+                           for pj in unplaced],
+        'unplaced_kept_lines': len(kept),
         'blocks': sorted(decisions, key=lambda d: order.index(d['id'].split(',')[0])),
     }
     return '\n'.join(out).rstrip() + '\n', report
@@ -344,6 +365,9 @@ def main():
     parser.add_argument('template', help='template ODT containing cv-template.json')
     parser.add_argument('output', help='intermediate block-marked Markdown to write')
     parser.add_argument('--report', help='optional JSON alignment report path')
+    parser.add_argument('--keep-unplaced', action='store_true',
+                        help='keep source units that match no block in an unplaced section '
+                             'that cv.py render appends to the ODT instead of dropping them')
     args = parser.parse_args()
     try:
         check_output(args.output, args.markdown, args.template)
@@ -355,7 +379,8 @@ def main():
         mapping, tunits = load_template(args.template)
         sunits = parse_source(source)
         pairs, dropped, fallback = align(tunits, sunits)
-        markdown, report = build_markdown(mapping, tunits, sunits, pairs, dropped, fallback)
+        markdown, report = build_markdown(mapping, tunits, sunits, pairs, dropped, fallback,
+                                          args.keep_unplaced)
         Path(args.output).parent.mkdir(parents=True, exist_ok=True)
         Path(args.output).write_text(markdown, encoding='utf-8')
         if args.report:
@@ -364,7 +389,8 @@ def main():
         print(f"Aligned {report['source_units']} source units to "
               f"{report['template_blocks']} blocks: {report['pairs']} matched, "
               f"{len(report['fallback_blocks'])} baseline fallbacks, "
-              f"{len(report['dropped_source'])} source units dropped.")
+              f"{len(report['dropped_source'])} source units "
+              f"{'kept unplaced' if args.keep_unplaced else 'dropped'}.")
     except OSError:
         sys.exit('Error: Cannot read or write private CV files.')
     except (ValueError, KeyError, zipfile.BadZipFile) as exc:

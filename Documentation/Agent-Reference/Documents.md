@@ -123,6 +123,39 @@ there rather than inventing new outputs. English working sources are retained
 even if the final submission language changes; mark obsolete target drafts as
 superseded. Other final languages retain their existing workflow.
 
+## Choose the drafting model
+
+For a CV or cover-letter draft or revision, ask before preparing the safe bundle
+or starting the Writer. Use Kilo's `question` tool in single-select mode with no
+preselected option. Ask “Which OpenRouter model should draft the documents?”
+and tell the user that “Type your own answer” is the Custom option for entering
+an OpenRouter model ID (`publisher/model`). Use the built-in free-text option
+(`custom: true`), not a separate list item.
+
+| Option label | OpenRouter model ID or exact Kilo catalog name |
+| --- | --- |
+| Flagship 1 — Claude Opus 5.5 | `anthropic/claude-opus-latest` |
+| Flagship 2 — GPT-6 | `GPT Sol Latest` (Kilo catalog name for the `gpt-sol-latest` alias) |
+| Medium — Claude Sonnet 5.5 | `anthropic/claude-sonnet-latest` |
+| Budget — GLM 5.3 Flash | `z-ai/glm-flash-latest` |
+
+Wait for an explicit choice. Reuse it for both documents when requested together
+and for retries within that request. Do not ask for render-only work. For Custom,
+trim whitespace and require a non-empty `publisher/model` ID; accept an optional
+leading `openrouter/` prefix, but do not resolve fuzzy names or replace the
+requested alias with a versioned model. Confirm availability in Kilo's model
+catalog and invoke the `writer` subagent via `task` with `provider: "openrouter"`
+on every call. Pass the exact qualified `model: "openrouter/<publisher>/<model>"`
+for an ID, or `model: "GPT Sol Latest"` for Flagship 2 after confirming that
+exact catalog match. Setting the model in the prompt text does not select it.
+
+All choices must meet the existing privacy rules and OpenRouter guardrails,
+including zero data retention. If the selected model is unavailable or blocked,
+report it and offer another choice; never silently use another model. If the
+client cannot run the Writer with a per-call override, stop drafting and report
+the limitation. This choice does not change the session model, translation
+route, or Jev checks.
+
 ## Cover-letter generation
 
 Agents run these steps with `CV/Scripts/jobflow.py` (`bundle`, `restore`,
@@ -131,10 +164,10 @@ commands in this section are the manual equivalent and the detail behind it.
 
 Use `.kilo/skills/write-cover-letter/SKILL.md` for the ordered workflow and
 `CV/Templates/Cover-Letter.md` as the plain Markdown starter. The session
-agent bundles, then hands the prose to the `writer` subagent
-(`.kilo/agents/writer.md`, a stronger drafting model limited to the safe
-bundle), then restores and renders itself; letter and CV are drafted in
-separate calls. Before any drafting or wording review, the bundled
+agent asks for the model choice, bundles, then hands the prose to the `writer`
+subagent (`.kilo/agents/writer.md`, limited to the safe bundle), then restores
+and renders itself; letter and CV are drafted in separate calls. Before any
+drafting or wording review, the bundled
 `knowledge/Writing-guide.md` and `knowledge/Reasoning-profile.md` are read in
 full, not by section: they carry the candidate's voice, and a letter written
 without them reads dry and generic. No personal
@@ -199,15 +232,16 @@ names the models with their tokens, cost and time. The console prints figures
 only, so an agent can run it without the drafts entering its context. A letter
 run is about 30,000 input tokens per model. `PROSE_COMPARE_MAX_TOKENS`
 (default 40,000) covers thinking as well as the reply: a long-thinking model
-given 16,000 spent it all on thinking and returned nothing. To adopt the
-winner, change the `model` line in `.kilo/agents/writer.md`.
+given 16,000 spent it all on thinking and returned nothing. To use a model
+from the comparison, select it or enter its OpenRouter ID as the Custom choice
+when drafting.
 
 First comparison (2026-11-25, one cover letter, effort high), ranked blind by
 the user. All four were close; the ranking decided the choice:
 
 | Rank | Model | Cost per letter | Time | User's note |
 | --- | --- | --- | --- | --- |
-| 1 | `google/gemini-4-argon` | $0.18 | 3 min | Preferred; now the writer's model for letters and CVs |
+| 1 | `google/gemini-4-argon` | $0.18 | 3 min | Preferred; previously used as the fixed writer model |
 | 2 | `google/gemini-3.8-flash` | $0.07 | 3.5 min | Cheapest; close behind |
 | unranked | `google/gemini-4-carbon` | $0.41 | 7.6 min | Not placed by the user; needed a 40,000-token budget, first try failed after $0.22 |
 | last | `anthropic/claude-opus-5.5` | $0.25 | 40 s | Fine text but presumptuous: claimed to know what is at the centre of the role, which the advert only suggests |
@@ -285,28 +319,32 @@ path. The reference is the starting text, not merely a layout or list of facts f
 which to write a new CV. Do not start from another application's tailored CV or
 blend the baselines into a new version.
 
-**The baseline is the default; tailoring changes it selectively.** The selected
-reference is good, reviewed text: the starting point and the default wording.
-Changes target the specific requirements of the job: reword a point, reorder
-bullets within their section, foreground relevant evidence, replace a less
-relevant point with a more relevant supported one, or add a short supported
-detail.
+**The baseline is the foundation; tailoring is clinical and targeted.** The
+selected reference (`Manager` or `VP-CTO`) is good, reviewed text. It is always
+the basis, and it is never rewritten wholesale. Permitted changes, each tied to
+a requirement of the job: reorder bullets within their own section; swap words
+for the advert's own terms where they describe the same evidence truthfully;
+replace a less relevant bullet or phrase, one for one, with a more relevant one
+from the experience library (the bundle's `knowledge/` articles); add a short
+supported detail to an existing bullet. Everything the advert does not call for
+keeps the baseline wording, character for character, including the taglines,
+profile and expertise lines, which change only by word swaps or a short phrase
+replaced from the library and keep the baseline's sentence structure and length.
 
-**Tailoring is mandatory for every application, never optional.** Every CV
-draft, at least:
+**The prose chosen must match the template.** Any text that is not baseline text
+(a swapped phrase, a bullet from the experience library) is adapted to the
+baseline's voice, tense, verb style, UK spelling, level of detail and length,
+matching the bullets next to it. Library wording is never pasted in with its own
+style.
 
-- **rewrites the taglines and the profile for this role**: re-angled toward
-  the advert's key requirements and terms, from the same evidence and at about
-  the same length. A one- or two-word tweak is not a rewrite;
-- **reorders and rewords the bullets in every work-history entry** so the
-  evidence for the advert's requirements leads, using the advert's terms where
-  they describe the evidence truthfully. Bullets that no requirement touches
-  keep the baseline wording.
+There is no quota: a baseline that already fits the advert changes in few
+places, and a draft is not padded with edits to look tailored. A draft in which
+most blocks differ from the baseline is wrong, however good the new prose reads.
 
-`jobflow.py restore` and `render --cv` flag a draft with fewer than three
-changes or with taglines and profile unchanged or only lightly edited. A
-flagged draft is not presented as a draft: tailor it, or get the user's
-explicit agreement to keep the baseline text.
+`jobflow.py restore` and `render --cv` flag a wholesale rewrite (see the check
+below). A flagged draft is not presented as a draft: revert it toward the
+baseline and redo it with targeted edits, or get the user's explicit agreement
+to the wider rewrite.
 
 Each change is weighed: the value of the information it adds for this job
 against the cost of the information no longer included (displaced, shortened or
@@ -317,28 +355,28 @@ ambiguous), the agent stops and asks the user to decide, presenting the options;
 it neither silently skips the change nor silently makes it.
 
 Hard boundaries: no invented claims, dates, titles or metrics; no redesign of
-the layout or page allocation; the rewritten taglines and profile re-angle
-the same evidence, with no new claims and no new career narrative; chronology and section order stay. Retaining block IDs, headings and
+the layout or page allocation; no new career narrative; chronology and section
+order stay; no bullets move between employers. Retaining block IDs, headings and
 chronology alone does not establish fidelity to the template. A broader rewrite
 requires an explicit user request for that scope.
 
-**An unchanged baseline is not a tailored CV.** Tailoring
-is an explicit step, done by the `writer` subagent after it has read
-`CV/Style-guide.md` and the bundled voice guides in full: list the advert's key
-requirements; map each to the baseline bullets and evidence that support it;
-then make the targeted changes above, weighing each against what it displaces.
-The change list (requirement → change → what was displaced, or the reason for
-no change, or a gap) and the open decisions for the user go to the bundle's
-`out/<prefix>-cv-tailoring.md`, never into the CV, and are presented with the
-draft; the user decides each open decision before the draft is final. `jobflow.py restore` compares the source CV draft
-with the bundled baseline and prints counts only (content blocks changed,
-bullets moved, baseline blocks removed, profile paragraphs rewritten); with
-fewer than three changed blocks plus moved bullets it warns that the draft is
-near-identical, and with no profile paragraph rewritten (each stays at 80 % or
-more word overlap with the baseline) it warns that the draft is not tailored.
-A warned draft goes back for tailoring unless the user explicitly keeps the
-baseline.
-`render --cv` repeats the comparison as a warning line.
+Targeted tailoring is an explicit step, done by the `writer` subagent after it
+has read `CV/Style-guide.md` and the bundled voice guides in full: list the
+advert's key requirements; map each to the baseline bullets and evidence that
+support it; then make only the targeted changes above, weighing each against what
+it displaces. The change list (requirement → change → what was displaced, or the
+reason for no change, or a gap) and the open decisions for the user go to the
+bundle's `out/<prefix>-cv-tailoring.md`, never into the CV, and are presented
+with the draft; the user decides each open decision before the draft is final.
+`jobflow.py restore` compares the source CV draft with the bundled baseline and
+prints counts only (content blocks changed, bullets moved, baseline blocks
+removed, blocks replaced or rewritten past recognition, profile paragraphs
+rewritten). It warns of a **wholesale rewrite** when more than a third of the
+content blocks changed, when more than three blocks keep less than half of any
+baseline block's wording, or when a profile paragraph keeps less than half of
+its baseline wording. It never warns that a draft changed too little: an
+unchanged baseline is a valid CV for an advert it already fits. `render --cv`
+repeats the comparison as a warning line.
 
 Apply required tense/voice corrections minimally, preserving the original meaning
 and sentence structure wherever possible. Translation must faithfully carry the

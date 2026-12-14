@@ -4,6 +4,8 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+import zipfile
+from unittest import mock
 
 import jobflow as jf
 import redact_md as rm
@@ -340,55 +342,51 @@ Sample City
 
 
 class TailoringCheckTests(unittest.TestCase):
-    def test_header_split_alone_is_not_a_change(self):
+    def test_header_split_alone_is_not_a_change_and_does_not_warn(self):
         counts = jf.tailoring_counts(BASELINE_CV, UNCHANGED_DRAFT)
         self.assertEqual(counts, {"blocks": 6, "changed": 0, "removed": 0, "moved": 0,
-                                  "profile": 1, "profile_rewritten": 0})
-        line, near = jf.tailoring_report(counts, "Synthetic")
-        self.assertTrue(near)
-        self.assertIn("NEAR-IDENTICAL", line)
+                                  "rewritten": 0, "profile": 1, "profile_rewritten": 0})
+        line, wholesale = jf.tailoring_report(counts, "Synthetic")
+        self.assertFalse(wholesale)
+        self.assertNotIn("WHOLESALE", line)
 
-    def test_small_rewording_of_two_bullets_is_still_near_identical(self):
-        draft = UNCHANGED_DRAFT.replace("twenty engineers", "twenty-two engineers").replace(
-            "by a fifth", "by a fifth.")
-        counts = jf.tailoring_counts(BASELINE_CV, draft)
-        self.assertEqual(counts["changed"], 1)
-        self.assertTrue(jf.tailoring_report(counts, "Synthetic")[1])
-
-    def test_reordered_and_reworded_blocks_count_as_tailoring(self):
+    def test_targeted_edits_do_not_warn(self):
         lines = UNCHANGED_DRAFT.splitlines()
         bullets = [i for i, line in enumerate(lines) if line.startswith("- ")]
         lines[bullets[0]], lines[bullets[3]] = lines[bullets[3]], lines[bullets[0]]
-        draft = "\n".join(lines).replace("builds calm, reliable platform teams for regulated products",
-                                         "ships robotics software with reliable, product-minded teams")
-        draft = draft.replace("adopted company-wide", "adopted across engineering and operations")
+        draft = "\n".join(lines).replace("calm, reliable platform teams", "calm, reliable robotics platform teams")
         counts = jf.tailoring_counts(BASELINE_CV, draft)
-        self.assertEqual(counts["changed"], 2)
+        self.assertEqual((counts["changed"], counts["profile_rewritten"]), (1, 0))
         self.assertGreaterEqual(counts["moved"], 1)
-        line, near = jf.tailoring_report(counts, "Synthetic")
-        self.assertFalse(near)
+        line, wholesale = jf.tailoring_report(counts, "Synthetic")
+        self.assertFalse(wholesale)
         self.assertNotIn("robotics", line)  # counts only, never text
 
-    def test_bullet_edits_with_unchanged_profile_are_not_tailored(self):
-        lines = UNCHANGED_DRAFT.splitlines()
-        bullets = [i for i, line in enumerate(lines) if line.startswith("- ")]
-        lines[bullets[0]], lines[bullets[3]] = lines[bullets[3]], lines[bullets[0]]
-        draft = "\n".join(lines).replace("adopted company-wide", "adopted across engineering and operations")
-        draft = draft.replace("with trunk-based delivery", "with trunk-based delivery and release automation")
+    def test_rewritten_profile_is_a_wholesale_rewrite(self):
+        draft = UNCHANGED_DRAFT.replace(
+            "Engineering leader who builds calm, reliable platform teams for regulated products.",
+            "Seasoned executive shipping ambitious robotics software through product-minded squads worldwide.")
         counts = jf.tailoring_counts(BASELINE_CV, draft)
-        self.assertEqual((counts["changed"], counts["profile_rewritten"]), (2, 0))
-        line, near = jf.tailoring_report(counts, "Synthetic")
-        self.assertTrue(near)
-        self.assertIn("profile unchanged", line)
+        self.assertEqual(counts["profile_rewritten"], 1)
+        line, wholesale = jf.tailoring_report(counts, "Synthetic")
+        self.assertTrue(wholesale)
+        self.assertIn("WHOLESALE REWRITE", line)
 
-    def test_light_profile_tweak_is_not_a_rewrite(self):
-        draft = UNCHANGED_DRAFT.replace("calm, reliable platform teams", "calm, dependable platform teams")
-        lines = draft.splitlines()
-        bullets = [i for i, line in enumerate(lines) if line.startswith("- ")]
-        lines[bullets[0]], lines[bullets[3]] = lines[bullets[3]], lines[bullets[0]]
-        counts = jf.tailoring_counts(BASELINE_CV, "\n".join(lines))
-        self.assertEqual((counts["changed"], counts["profile_rewritten"]), (1, 0))
+    def test_most_blocks_changed_is_a_wholesale_rewrite(self):
+        draft = (UNCHANGED_DRAFT.replace("twenty engineers", "twenty-two engineers")
+                 .replace("from weeks to days", "from weeks to hours")
+                 .replace("company-wide", "across every team"))
+        counts = jf.tailoring_counts(BASELINE_CV, draft)
+        self.assertEqual(counts["changed"], 3)
+        self.assertEqual(counts["profile_rewritten"], 0)
         self.assertTrue(jf.tailoring_report(counts, "Synthetic")[1])
+
+    def test_many_bullets_rewritten_past_recognition_is_a_wholesale_rewrite(self):
+        counts = {"blocks": 40, "changed": 4, "removed": 4, "moved": 0, "rewritten": 4,
+                  "profile": 1, "profile_rewritten": 0}
+        self.assertTrue(jf.tailoring_report(counts, "Synthetic")[1])
+        counts["rewritten"] = 3
+        self.assertFalse(jf.tailoring_report(counts, "Synthetic")[1])
 
     def test_tagline_split_into_paragraphs_is_not_a_change(self):
         # The baseline keeps a multi-line tagline as one <br> paragraph; a draft
@@ -425,33 +423,140 @@ class RestoreTailoringTests(Base):
         _, results = jf.bundle(self.vault, self.slug)
         self.assertIn(("voice guides", "MISSING"), [(name, state) for name, state, _ in results])
 
-    def test_restore_warns_on_unchanged_baseline(self):
+    def test_restore_does_not_warn_on_unchanged_baseline(self):
         out, _ = jf.bundle(self.vault, self.slug, baselines=["Synthetic"])
         safe_draft = (out / "baseline/Synthetic.md").read_text()
         (out / "out/robotics-cv-draft.md").write_text(safe_draft)
         results = {name: (state, detail) for name, state, detail in jf.restore_drafts(self.vault, self.slug)}
         self.assertEqual(results["robotics-cv-draft.md"][0], "RESTORED")
         state, detail = results["robotics-cv-draft.md tailoring"]
-        self.assertEqual(state, "WARNING")
+        self.assertEqual(state, "CHECK")
         self.assertIn("0 of 6 content blocks changed", detail)
         self.assertNotIn("Candidate", detail)
         self.assertNotIn("Former Employer", detail)
         # The baseline names survive the restore for the next revision round.
         self.assertEqual(json.loads((out / "out/.bundle.json").read_text())["baselines"], ["Synthetic"])
 
+    def test_restore_warns_on_wholesale_rewrite(self):
+        out, _ = jf.bundle(self.vault, self.slug, baselines=["Synthetic"])
+        safe = (out / "baseline/Synthetic.md").read_text()
+        rewritten = safe.replace("Engineering leader who builds calm, reliable platform teams for regulated products.",
+                                 "Seasoned executive shipping ambitious robotics software through product-minded squads across many markets worldwide.")
+        (out / "out/robotics-cv-draft.md").write_text(rewritten)
+        results = {name: state for name, state, _ in jf.restore_drafts(self.vault, self.slug)}
+        self.assertEqual(results["robotics-cv-draft.md tailoring"], "WARNING")
+
     def test_restore_reports_tailored_draft_and_skips_notes_and_translations(self):
         out, _ = jf.bundle(self.vault, self.slug, baselines=["Synthetic"])
         safe = (out / "baseline/Synthetic.md").read_text()
-        tailored = (safe.replace("who builds calm, reliable platform teams",
-                                 "who ships reliable robotics software with product-minded teams")
-                        .replace("adopted company-wide", "adopted by every product team")
-                        .replace("by a fifth", "by a fifth while doubling capacity"))
+        tailored = safe.replace("adopted company-wide", "adopted by every product team")
         (out / "out/robotics-cv-draft.md").write_text(tailored)
         (out / "out/robotics-cv-draft-de.md").write_text(safe)
         (out / "out/robotics-cv-tailoring.md").write_text("- Requirement: change\n")
         results = {name: state for name, state, _ in jf.restore_drafts(self.vault, self.slug)}
         self.assertEqual(results, {"robotics-cv-draft.md": "RESTORED", "robotics-cv-draft.md tailoring": "CHECK",
                                    "robotics-cv-draft-de.md": "RESTORED", "robotics-cv-tailoring.md": "SKIPPED"})
+
+
+SYNTHETIC_CONTENT = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+    'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:text>'
+    '<text:p text:style-name="Title">{{CV:p000:0}}</text:p>'
+    '<text:h>{{CV:p001:0}}</text:h>'
+    '<text:p text:style-name="Body">{{CV:p002:0}}</text:p>'
+    '</office:text></office:body></office:document-content>')
+SYNTHETIC_MANIFEST = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>')
+
+
+class RenderCvTests(Base):
+    """The CV ODT is written whenever the draft folds; only the final PDF is withheld."""
+    slug = "2026-11-example-robotics-platform"
+
+    def setUp(self):
+        super().setUp()
+        templates = self.vault.private / "Templates"
+        mapping = {"schema": 1, "variant": "Synth", "source_name": "Synth.odt", "blocks": [
+            {"id": "p000", "prefix": "# ", "leading": "", "trailing": "",
+             "slots": [{"text": "JANE DOE", "xml": None}]},
+            {"id": "p001", "prefix": "## ", "leading": "", "trailing": "",
+             "slots": [{"text": "PROFILE", "xml": None}]},
+            {"id": "p002", "prefix": "", "leading": "", "trailing": "",
+             "slots": [{"text": "Profile baseline.", "xml": None}]}]}
+        with zipfile.ZipFile(templates / "Synth.odt", "w") as archive:
+            archive.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+            archive.writestr("content.xml", SYNTHETIC_CONTENT)
+            archive.writestr("META-INF/manifest.xml", SYNTHETIC_MANIFEST)
+            archive.writestr("cv-template.json", json.dumps(mapping))
+        self.cv_dir = self.vault.app_dir(self.slug) / "CV"
+        self.cv_dir.mkdir(parents=True)
+        self.draft = self.cv_dir / "robotics-cv-draft.md"
+        self.odt, self.pdf = self.cv_dir / "robotics-cv.odt", self.cv_dir / "robotics-cv.pdf"
+
+    def write_draft(self, text):
+        self.draft.write_text(text, encoding="utf-8")
+
+    def odt_text(self):
+        import cv
+        from xml.dom import minidom
+        with zipfile.ZipFile(self.odt) as archive:
+            document = minidom.parseString(archive.read("content.xml"))
+        return "\n".join("".join(text for _, text in cv.visible_leaves(p)) for p in cv.paragraphs(document))
+
+    def render(self, **options):
+        with mock.patch.object(jf, "export_odt", lambda odt, pdf: pdf.write_bytes(b"%PDF fake")):
+            return jf.render_cv(self.vault, self.slug, "Synth", "en", **options)
+
+    def test_unmatched_draft_text_is_kept_in_the_odt_and_the_pdf_withheld(self):
+        self.write_draft("# Jane Doe\n\n## Profile\n\nDraft profile.\n\n"
+                         "## Hand added heading\n\nHand added paragraph.\n\n- Hand added bullet\n")
+        with self.assertRaisesRegex(jf.StepFailure, "matched no template block") as caught:
+            self.render()
+        self.assertTrue(any(line.startswith("odt: written without a final PDF") for line in caught.exception.lines))
+        text = self.odt_text()
+        for expected in ("Draft profile.", "UNPLACED DRAFT TEXT", "## Hand added heading",
+                         "Hand added paragraph.", "- Hand added bullet"):
+            self.assertIn(expected, text)
+        self.assertNotIn("{{CV:", text)
+        self.assertFalse(self.pdf.exists())
+
+    def test_baseline_fallback_still_writes_the_odt(self):
+        self.write_draft("# Jane Doe\n\n## Profile\n")
+        with self.assertRaisesRegex(jf.StepFailure, "baseline fallbacks"):
+            self.render()
+        self.assertIn("Profile baseline.", self.odt_text())
+        self.assertFalse(self.pdf.exists())
+        self.assertEqual(self.render(accept_fallbacks=True)[-1], "pdf: final CV PDF written")
+        self.assertTrue(self.pdf.exists())
+
+    def layout_case(self, tailored_pages):
+        (self.vault.private / "Templates" / "Synth-layout-pages.json").write_text("{}")
+        figures = {1: {"pages": 1, "blank": {1: 0.0}, "structural": 0},
+                   2: {"pages": 2, "blank": {1: 0.0, 2: 0.0}, "structural": 0}}
+        results = iter([figures[tailored_pages], figures[1]])
+        return (mock.patch.object(jf.shutil, "which", lambda name: "uv"),
+                mock.patch.object(jf, "layout", lambda *args: next(results)),
+                mock.patch.object(jf, "baseline_pdf", lambda *args: Path("baseline.pdf")))
+
+    def test_layout_violation_keeps_the_odt_and_the_preview_only(self):
+        self.write_draft(UNCHANGED_DRAFT.split("## Work experience")[0].replace("Engineering leader who builds calm, "
+                         "reliable platform teams for regulated products.", "Draft profile."))
+        which, layout, baseline = self.layout_case(tailored_pages=2)
+        with which, layout, baseline, self.assertRaisesRegex(jf.StepFailure, "page allocation differs"):
+            self.render()
+        self.assertTrue(self.odt.exists())
+        self.assertTrue((self.cv_dir / "robotics-cv-preview.pdf").exists())
+        self.assertFalse(self.pdf.exists())
+
+    def test_clean_layout_writes_odt_and_pdf(self):
+        self.write_draft("# Jane Doe\n\n## Profile\n\nDraft profile.\n")
+        which, layout, baseline = self.layout_case(tailored_pages=1)
+        with which, layout, baseline:
+            lines = self.render()
+        self.assertEqual(lines[-1], "pdf: final CV PDF written")
+        self.assertTrue(self.odt.exists() and self.pdf.exists())
 
 
 if __name__ == "__main__":

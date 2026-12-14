@@ -17,7 +17,7 @@
 | Missing cover-letter ODT | Only the Markdown starter and example anchors ship; use Writer manually or configure a private compatible ODT/anchor pair |
 | “Template structure changed” | The letter's anchor configuration no longer matches its ODT. Verify paragraph positions and create a matching private configuration |
 | Missing tokens or bookmarks | A personal-master template was changed structurally; compare it with the supplied blank template |
-| A CV paragraph disappeared or old text returned | Review the alignment report's dropped source and baseline fallback entries before accepting a render |
+| A CV paragraph disappeared or old text returned | Review the alignment report's unplaced/dropped source and baseline fallback entries before accepting a render. `jobflow.py render` always writes the ODT and keeps unplaced draft text under an `UNPLACED DRAFT TEXT` heading at its end |
 | A document has too many pages | Inspect it in Writer; review wording and layout. Do not silently shorten accepted text or shrink fonts indiscriminately |
 | PDF has extra pages or the wrong font on a new Mac | Export with `tools/soffice`, not plain `soffice`; install the template fonts in `~/Library/Fonts`; check the embedded fonts against the reference baseline PDF. See the fonts note in [Dependencies](Dependencies.md) |
 | `soffice` not found | Open the ODT in Writer and export manually, or configure the executable on PATH; see platform notes in the documents guide |

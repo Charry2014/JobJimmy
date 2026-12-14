@@ -24,6 +24,10 @@ SCHEMA = 1
 MAP = 'cv-template.json'
 BLOCK = re.compile(r'<!-- cv:(p\d+) -->\n(.*?)\n<!-- /cv:\1 -->', re.S)
 TOKEN = re.compile(r'\{\{CV:(p\d+):(\d+)\}\}')
+# Optional section written by `align_md.py --keep-unplaced`: draft text that fits no
+# template block. It is appended to the end of the ODT verbatim, never dropped.
+UNPLACED = re.compile(r'<!-- unplaced -->\n(.*?)\n<!-- /unplaced -->\n?', re.S)
+UNPLACED_HEADING = 'UNPLACED DRAFT TEXT (matched no template block; move or delete by hand)'
 
 # Paragraph titles treated as level-3 headings during extraction, in addition
 # to tab-aligned employer/date lines. Edit for a new source document, or use
@@ -139,8 +143,14 @@ def build(source, markdown, template, variant):
     return len(mapping['blocks'])
 
 
+def read_unplaced(path):
+    """Lines of the optional unplaced section, one paragraph each."""
+    found = UNPLACED.search(Path(path).read_text(encoding='utf-8'))
+    return [line for line in found[1].splitlines() if line.strip()] if found else []
+
+
 def read_markdown(path, mapping):
-    text = Path(path).read_text(encoding='utf-8')
+    text = UNPLACED.sub('', Path(path).read_text(encoding='utf-8'))
     matches = list(BLOCK.finditer(text))
     ids = [m[1] for m in matches]
     expected = [b['id'] for b in mapping['blocks']]
@@ -298,9 +308,26 @@ def render(markdown, template, output):
                 # Layout-only trailing paragraphs must stay after the final bullet.
                 for sibling in siblings:
                     previous.appendChild(sibling)
+    append_unplaced(doc, original_paragraphs, mapping, read_unplaced(markdown))
     pack(template, output, {'content.xml': doc.toxml(encoding='UTF-8'), 'META-INF/manifest.xml': mf},
          excluded=(MAP, 'Thumbnails/thumbnail.png'))
     return values
+
+
+def append_unplaced(doc, original_paragraphs, mapping, lines):
+    """Append unplaced draft lines after the template content, in the last prose style."""
+    if not lines:
+        return
+    prose = [original_paragraphs[int(b['id'][1:])] for b in mapping['blocks'] if b['prefix'] == '']
+    style = prose[-1].getAttribute('text:style-name') if prose else ''
+    body = doc.getElementsByTagName('office:text')[0]
+    for text in [UNPLACED_HEADING, *lines]:
+        paragraph = doc.createElementNS(TEXT_NS, 'text:p')
+        if style:
+            paragraph.setAttribute('text:style-name', style)
+        for node in fragment(doc, text):
+            paragraph.appendChild(node)
+        body.appendChild(paragraph)
 
 
 def signature(element):

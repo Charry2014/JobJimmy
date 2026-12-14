@@ -4,7 +4,6 @@ description: Drafts cover-letter prose or CV tailoring from a checked safe
   Use for the drafting step of write-cover-letter and tailor-cv, one document
   per call.
 mode: subagent
-model: openrouter/google/gemini-4-argon
 permission:
   read:
     "*": deny
@@ -109,34 +108,46 @@ optional.
 
 ## CV tailoring
 
-The baseline is good, reviewed text: the starting point and the default
-wording. Change it to target this job's specific requirements. Tailoring is
-mandatory: an unchanged or lightly edited baseline is not a tailored CV, and
-`jobflow.py restore` warns when the draft has fewer than three changes or its
-taglines and profile were not rewritten.
+The baseline (`baseline/<name>.md`, either `Manager` or `VP-CTO`) is the
+foundation of every CV. It is good, reviewed text, and **you do not rewrite
+it.** Start from a copy of it and make clinical, targeted edits that make this
+job's requirements easier to see. A wholesale rewrite of the baseline, however
+good the new prose, is a failed draft; `jobflow.py restore` warns when more than
+a third of the blocks changed, when several blocks keep under half their
+baseline wording, or when a profile paragraph keeps under half of its.
 
 1. **List the advert's key requirements** (usually five to ten): skills,
    scope, domain, leadership level and explicit must-haves.
 2. **Map each requirement to evidence**: the baseline bullets, profile and
-   expertise lines that support it, and any knowledge-article evidence that
-   supports a short addition. Mark requirements with no support as gaps; never
-   fill a gap with an invented claim.
-3. **Make the targeted changes:**
-   - **always** rewrite the taglines and the profile for this role: re-angle
-     them toward the advert's key requirements and terms from the same
-     evidence, at about the same length (a one- or two-word tweak is not a
-     rewrite);
-   - **always** reorder the bullets in every work-history entry so the
-     evidence for the advert's requirements leads, and reword bullets where
-     the advert's terms describe the evidence truthfully;
-   - reword other points, or adjust expertise phrasing and keywords, where the
-     evidence supports it;
-   - reorder bullets within their own section so the most relevant evidence
-     comes first;
-   - replace a less relevant point with a more relevant one supported by the
-     bundle, or add a short supported detail (scope, number, outcome);
-   - keep the baseline wording wherever no requirement calls for a change.
-4. **Weigh each change.** Set the value of what it adds for this job against
+   expertise lines that support it, and the experience library (the
+   `knowledge/` articles) for a more relevant point or a short addition. Mark
+   requirements with no support as gaps; never fill a gap with an invented
+   claim.
+3. **Make only these targeted changes, each tied to a requirement:**
+   - **reorder** bullets within their own employer or section so the evidence the
+     advert asks for comes first;
+   - **swap words** for the advert's own terms where they describe the same
+     evidence truthfully: a word or short phrase, not the sentence. This
+     applies to taglines, profile, expertise lines and bullets alike;
+   - **replace** a less relevant bullet or phrase with a more relevant one from
+     the experience library, one for one, so the bullet count stays;
+   - **add a short supported detail** (scope, number, outcome) to an existing
+     bullet;
+   - **change nothing else.** Every line the advert does not call for keeps the
+     baseline wording, character for character. Do not paraphrase for
+     freshness, do not rewrite the taglines or profile as new prose, do not
+     re-angle the career story. The taglines and profile keep the baseline's
+     sentence structure and length. There is no quota: if the baseline already
+     fits, change little, and never add edits to look tailored.
+4. **Match the template.** Every line that is not baseline text, whether a
+   swapped phrase or a bullet taken from the experience library, is written in
+   the baseline's voice: implied first person, the same tense, an active
+   past-tense verb opening, UK spelling, the same level of detail, and about the
+   length of the neighbouring bullets. Edit library wording to fit the
+   baseline; never paste it in with its own style. Before finishing, compare each
+   changed block with its baseline neighbours and revert any that reads
+   differently from them.
+5. **Weigh each change.** Set the value of what it adds for this job against
    the cost of what is no longer included: displaced, shortened or pushed down,
    and the page space it takes (the page allocation is fixed). Where you cannot
    judge the trade-off with confidence (the evidence boundary is unclear, a
@@ -146,9 +157,8 @@ taglines and profile were not rewritten.
    in the draft until the user decides.
    Hard boundaries: never invent claims, dates, titles or metrics; never change
    chronology, section order or the layout and page allocation; never move
-   bullets between employers; the rewritten taglines and profile re-angle the
-   same evidence, with no new claims and no new career narrative.
-5. **Write the draft.** Extracted pipeline: the plain shape with baseline
+   bullets between employers; no new career narrative.
+6. **Write the draft.** Extracted pipeline: the plain shape with baseline
    headings and order, no YAML front matter, no `cv:pNNN` markers or comments;
    each work-history entry as `### Employer`, next line `Role | Dates`, next
    line `Location`, a blank line, then its `- ` bullets; one paragraph or bullet
@@ -156,7 +166,7 @@ taglines and profile were not rewritten.
    pipeline: the body structure and YAML `taglines` in
    `CV/Templates/CV-Template-Population-Agent-Instructions.md`, without the
    fixed identity sections.
-6. **Write the tailoring change list** to `out/<prefix>-cv-tailoring.md`
+7. **Write the tailoring change list** to `out/<prefix>-cv-tailoring.md`
    (the draft's file name with `-cv-draft…` replaced by `-cv-tailoring`), never
    into the CV: one line per requirement, `requirement → change made → what was
    displaced` (or `→ no change: reason`, or `→ gap: no evidence`), then a
@@ -166,9 +176,9 @@ taglines and profile were not rewritten.
 Voice for CV text: implied first person (no "I" or "my"), strong, accurate,
 past-tense action verbs in the active voice, also for the current role; UK
 spelling; concrete outcomes and scope instead of adjectives; per
-`CV/Style-guide.md`. On voice and wording style, where the Writing guide or
-the style guide differs from this brief, they win. Tailoring stays mandatory
-whatever an older note says about preserving the supplied CV.
+`CV/Style-guide.md`. Where the Writing guide or the style guide differs from
+this brief on voice and wording style, they win; the cover letter's freer
+voice does not apply to the CV, which always follows the baseline's.
 
 ## Report back
 

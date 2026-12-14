@@ -52,23 +52,40 @@ Contents: [[#Purpose]] · [[#How it works]] · [[#Interfaces to other projects]]
   `restore` runs the **tailoring check**: it compares the safe draft with the
   bundled safe baseline (front matter, block markers and the employer-header
   split ignored) and prints counts only (content blocks changed, bullets
-  moved, baseline blocks removed, profile paragraphs rewritten), with a
-  warning when changed blocks plus moved bullets are fewer than three or no
-  profile paragraph (ten words or more before the first work-history entry)
-  falls below 80 % word overlap with its closest baseline paragraph. `render --cv` repeats the check against
+  moved, baseline blocks removed, blocks rewritten past recognition, profile
+  paragraphs rewritten), with a warning of a **wholesale rewrite** when more
+  than a third of the blocks changed, more than three blocks keep under half of
+  any baseline block's wording, or a profile paragraph (ten words or more
+  before the first work-history entry) keeps under half of its baseline
+  wording. A light or absent edit never warns. `render --cv` repeats the check against
   the private baseline as a warning line. `render` chains `align_md.py`, `cv.py`, the PDF export and
   `check_layout.py` (compared with the unchanged baseline's PDF in
   `JobSearch/Outputs/Baselines/`) for the CV, and hydration, rendering and the
   one-page export of `cover_letter.py` for the letter.
+  The CV ODT is always written once the draft folds: draft text that fits no template block is kept
+  verbatim in an `UNPLACED DRAFT TEXT` section at the end of the ODT, and fallback, layout or preview
+  problems withhold only the final PDF.
+- **Standard-actions card**: `Documentation/Agent-Reference/Standard-Actions.md`
+  is the single agent-facing specification of every routine step: the exact
+  command, inputs, expected output and stop rules for environment check,
+  capture, records, updates, location fit, bundle, writer call, restore, Jev
+  check, render, inspection, activity notes, send-ready copies and the public
+  gates. `AGENTS.md`, `.kilo/rules/project.md`, the four skills and the
+  `jobflow.py` module docstring point to it, so an agent copies a command and
+  never runs `--help` or reads script source. A change to a script's flags or
+  output is made in the card in the same change.
 - **Agents**: Kilo Code runs the session on a fixed, inexpensive model
   (`kilo.jsonc`, Claude Haiku 5.5), which follows the skills in
   `.kilo/skills/` and runs the `jobflow.py` steps. The **Writer**
-  (`.kilo/agents/writer.md`, `mode: subagent`, Gemini 4 Argon through
-  OpenRouter, chosen by a blind comparison) is a Kilo subagent whose objective is natural, evidence-backed
-  document text: it drafts one cover letter's prose or one CV tailoring per
-  call from the safe bundle, writes the draft (and for a CV a tailoring change
-  list, `<prefix>-cv-tailoring.md`) into the bundle's `out/` folder, and
-  reports counts and gaps. Its permissions allow reading only the safe bundle
+  (`.kilo/agents/writer.md`, `mode: subagent`) is a Kilo subagent whose
+  objective is natural, evidence-backed document text. Before drafting, the
+  session agent asks the user to select an OpenRouter model for the Writer
+  from four presets or to enter a custom model ID. This does not change the
+  session model or the privacy checks. The Writer drafts one cover letter's
+  prose or one tailored CV per call from the safe bundle. It writes the draft
+  (and for a CV a tailoring change list, `<prefix>-cv-tailoring.md`) into the
+  bundle's `out/` folder and reports counts and gaps. Its permissions allow
+  reading only the safe bundle
   and the public style guide and letter starter, writing only into `out/`, and
   deny shell, web and further delegation. It never sees the token registry or
   restored text; the session agent restores, checks and renders.

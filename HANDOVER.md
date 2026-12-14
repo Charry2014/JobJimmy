@@ -8,7 +8,60 @@ in `JobSearch/HANDOVER.md`; never name real applications or people here. Applica
 truth for each opportunity: this handover is a snapshot, not permission to
 submit anything or an instruction to redo completed work.
 
-## Tailoring made mandatory — 2026-11-25
+## CV render always writes the ODT — 2026-12-14
+
+`jobflow.py render --cv` used to stop before rendering when the fold dropped
+draft text (for example a hand-edited draft), leaving neither ODT nor PDF. It now
+runs `align_md.py --keep-unplaced`: unmatched draft units are written to an
+`<!-- unplaced -->` section that `cv.py render` appends verbatim to the end of the
+ODT under an `UNPLACED DRAFT TEXT` heading. Unplaced text, unconfirmed baseline
+fallbacks and layout failures now withhold only the final PDF (the layout check is
+skipped when text is unplaced). Only a fold that cannot run, an existing PDF
+without `--replace`, or an ODT render error still stops with no ODT. Covered by
+`test_jobflow.RenderCvTests` and `test_align_md`; the standard-actions card,
+tailor-cv skill, README and Architecture Reference are updated.
+
+## Standard-actions card — 2026-12-14
+
+Agents were running `--help` on `align_md.py` and `jobflow.py render` before
+each routine step. `Documentation/Agent-Reference/Standard-Actions.md` now gives
+the exact command, inputs, output and stop rules for every routine step
+(environment, capture, records, update, bundle, writer, restore, Jev, render,
+inspect, activity notes, send-ready copies, public gates). `AGENTS.md` carries a
+"Standard actions" rule (no `--help`, no source reading, no direct calls to
+`align_md.py`/`cv.py`/`check_layout.py`/`soffice`), and the project rules, the
+four skills, `import.md` and the `jobflow.py` docstring point to it. Keep the
+card in step with any change to script flags or output.
+
+## User-selected writer model — 2026-12-14
+
+The CV and cover-letter skills now ask for an OpenRouter model before drafting.
+Four presets and the Custom text field set the Writer's per-call model only;
+render-only requests do not prompt. The Kilo catalog lists all four aliases.
+See [drafting model choice](Documentation/Agent-Reference/Documents.md#choose-the-drafting-model).
+
+## Tailoring is clinical, baseline never rewritten — 2026-12-14
+
+User decision, superseding "Tailoring made mandatory" (2026-11-25): the last
+real CV text was unusable because the writer rewrote the baseline (taglines,
+profile, bullets) as new prose. Rule now: every CV starts from `Manager` or
+`VP-CTO` and is adapted only by reordering bullets, swapping words for the
+advert's terms, replacing a less relevant bullet or phrase one for one with a
+more relevant one from the experience library, or adding a short supported
+detail. Everything else keeps the baseline wording exactly, taglines and profile
+included; any new text matches the template's voice, tense and length. No quota
+of edits. Rewritten in `AGENTS.md` (task routing), `CV/Style-guide.md`,
+`CV/README.md`, both `Documents.md` files, `Standard-Actions.md`, the
+`Architecture Reference.md`, the `tailor-cv` skill and `writer.md`.
+`jobflow.py` tailoring check inverted: it no longer warns on light or no edits;
+it warns `WHOLESALE REWRITE` when more than a third of blocks changed, more than
+three blocks keep under half of any baseline block's wording, or a profile
+paragraph keeps under half of its baseline wording. Tests updated; both suites
+pass. Open: the private Writing guide and CV-positioning notes may carry
+contradicting wording; the bad WSA draft should be redone with the new rules
+(restore baseline, then targeted edits).
+
+## Tailoring made mandatory — 2026-11-25 (superseded 2026-12-14)
 
 User decision: every CV and cover letter is tailored to its advert; tailoring
 is not optional. A CV draft rewrites the taglines and profile for the role

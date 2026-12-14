@@ -48,6 +48,10 @@ Never ask the user to paste an advert or email into chat: ask them to copy it
 to the clipboard and run `tools/py CV/Scripts/jobflow.py capture --clipboard`.
 Routine steps (records, note sections, safe bundles, draft restore, rendering)
 are `jobflow.py` commands; use them instead of hand-written tool sequences.
+**Their exact commands, inputs, outputs and stop rules are in
+`Documentation/Agent-Reference/Standard-Actions.md`: read the section for the
+step, copy the command, and never run `--help` or read script source to find a
+flag.**
 
 This project has no in-tree Python virtual environment, overriding the global
 "create a venv if it does not exist" rule. Never run `uv venv`, `uv sync`,

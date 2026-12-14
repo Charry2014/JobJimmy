@@ -5,6 +5,12 @@ description: Create or update linked job application records from a job URL or a
 
 # Create application
 
+**Commands:** every routine command of the import (environment check, capture,
+find, records, update, location fit, bundle, Jev fit check) is spelled out in
+[`Standard-Actions.md`](../../../Documentation/Agent-Reference/Standard-Actions.md)
+(sections 1–8, 11). Copy the command from there; never run `--help` or read a
+script's source to find a flag.
+
 Use the shared project `AGENTS.md`, regardless of model family or Kilo mode.
 All filesystem paths in the workflow are relative to the public project root;
 Obsidian links and Dataview paths are relative to `JobSearch/`.

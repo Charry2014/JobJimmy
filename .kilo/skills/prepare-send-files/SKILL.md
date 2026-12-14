@@ -5,6 +5,10 @@ description: Prepare recruiter-friendly copies of an approved application's fina
 
 # Prepare files to send
 
+The command below is also section 15 of
+[`Standard-Actions.md`](../../../Documentation/Agent-Reference/Standard-Actions.md);
+copy it, and never run `--help` on the script.
+
 Follow `AGENTS.md`, `PRIVACY.md` and the private vault's `AGENTS.md`. Work
 only inside the selected application's private `JobSearch/Applications/<application-slug>/CV/`
 folder. Do not read private filenames, PDF contents or tool output containing

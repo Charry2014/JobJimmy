@@ -292,13 +292,19 @@ exist; placeholder attachment links are not evidence that files have been saved.
 
 ## Task routing and authority
 
-Tailoring is mandatory: every CV and cover letter is tailored to the specific
-advert, never sent as the baseline or a reused letter. A CV draft rewrites the
-taglines and profile for the role and reorders and rewords the bullets of every
-work-history entry toward the advert's requirements, within the evidence; a
-letter connects this advert's central requirements to specific evidence. The
+**CV tailoring is clinical and targeted; the baseline is never rewritten.** Every
+CV starts from one of the two baselines, `Manager` or `VP-CTO`, which is the
+foundation text. Adapt it to the advert only by reordering bullets within their
+section, swapping words for the advert's own terms, replacing a less relevant
+bullet or phrase one for one with a more relevant one from the experience
+library, or adding a short supported detail. Whatever the advert does not call
+for keeps the baseline wording exactly, taglines and profile included. Any text
+that is not baseline text must match the template's voice, tense and length.
+Wholesale rewriting of a baseline is not allowed (`jobflow.py restore` warns of
+it), and there is no quota of edits. A cover letter is written fresh for the
+advert: it connects the advert's central requirements to specific evidence. The
 rules are in `CV/Style-guide.md` and the `tailor-cv` and `write-cover-letter`
-skills; only the user's explicit agreement keeps baseline text.
+skills.
 
 Jev checkpoints: after an initial or explicitly requested fit/gap assessment,
 and when each final CV/cover-letter Markdown is ready, follow
@@ -343,10 +349,32 @@ generated documents follow the same redaction workflow.
 Read `JobSearch/AGENTS.md` before private work. Personal masters, identity JSON and
 complete documents stay local; do not bulk-read the private tree for engine work.
 
+## Standard actions: run the card, never look commands up
+
+Routine steps (environment check, capture, records, note updates, bundle, writer
+call, restore, Jev check, render, send-ready copies, activity notes, public
+gates) have one command card:
+[`Documentation/Agent-Reference/Standard-Actions.md`](Documentation/Agent-Reference/Standard-Actions.md).
+It gives the exact command, inputs, expected output and what to do on each stop.
+Read the section for the step you are about to run, then copy its command.
+
+- **Never run `--help` or `-h`** on a project script, never read a script's
+  source to learn its flags and never grep the repository for an invocation.
+  The card is authoritative and current; a flag that fails is a defect to
+  report, not something to explore.
+- Run `jobflow.py` for the workflow; do not call `align_md.py`, `cv.py`,
+  `check_layout.py`, `compare_pdfs.py`, `cover_letter.py` or `soffice` directly
+  for a standard action.
+- `--accept-fallbacks`, `--accept-layout`, `--replace` and `--language` record
+  user decisions; add them only when the user has made that decision.
+- If a step has no card entry, do not probe: use the document the table below
+  names, or ask the user, and report that the card lacks the step.
+
 Load only the references needed for the task:
 
 | Task | Read |
 | --- | --- |
+| Run any routine step | [`Standard-Actions.md`](Documentation/Agent-Reference/Standard-Actions.md) section for that step |
 | Create/import an opportunity | `.kilo/skills/create-application/SKILL.md` |
 | Edit records, schemas, dates, dashboards | `Documentation/Agent-Reference/Records.md` relevant section, then the canonical note template |
 | Record submission, follow-up, document, research or interview activity | `PROCEDURES.md` plus the appropriate template |
